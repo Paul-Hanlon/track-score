@@ -1,0 +1,73 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /sessions/{sessionId} {
+
+      allow read: if request.auth != null;
+
+      allow create: if request.auth != null
+        && request.resource.data.hostUid == request.auth.uid
+        && request.resource.data.status == "active";
+
+      allow update: if request.auth != null
+        && resource.data.hostUid == request.auth.uid;
+
+      allow update: if request.auth != null
+        && isJoinUpdate(request, resource);
+
+      allow update: if request.auth != null
+        && isScoreKeeperUpdate(request, resource);
+    }
+
+    function isJoinUpdate(req, res) {
+      let uid = req.auth.uid;
+      let newData = req.resource.data;
+      let data = res.data;
+
+      return newData.roomCode == data.roomCode
+        && newData.hostUid == data.hostUid
+        && newData.status == data.status
+        && newData.teams == data.teams
+        && newData.participants[uid].role == "viewer"
+        && !(uid in data.participants);
+    }
+
+    function isScoreKeeperUpdate(req, res) {
+      let uid = req.auth.uid;
+      let data = res.data;
+      let newData = req.resource.data;
+
+      let isTeam1SK = data.teams.team1.scoreKeeperUid == uid;
+      let isTeam2SK = data.teams.team2.scoreKeeperUid == uid;
+
+      let team1ScoreDiff = newData.teams.team1.score - data.teams.team1.score;
+      let team2ScoreDiff = newData.teams.team2.score - data.teams.team2.score;
+
+      let validTeam1Update = isTeam1SK
+        && (team1ScoreDiff == 1 || team1ScoreDiff == -1)
+        && newData.teams.team1.score >= 0
+        && newData.teams.team2 == data.teams.team2
+        && newData.teams.team1.name == data.teams.team1.name
+        && newData.teams.team1.color == data.teams.team1.color
+        && newData.teams.team1.scoreKeeperUid == data.teams.team1.scoreKeeperUid
+        && newData.hostUid == data.hostUid
+        && newData.status == data.status
+        && newData.participants == data.participants
+        && newData.roomCode == data.roomCode;
+
+      let validTeam2Update = isTeam2SK
+        && (team2ScoreDiff == 1 || team2ScoreDiff == -1)
+        && newData.teams.team2.score >= 0
+        && newData.teams.team1 == data.teams.team1
+        && newData.teams.team2.name == data.teams.team2.name
+        && newData.teams.team2.color == data.teams.team2.color
+        && newData.teams.team2.scoreKeeperUid == data.teams.team2.scoreKeeperUid
+        && newData.hostUid == data.hostUid
+        && newData.status == data.status
+        && newData.participants == data.participants
+        && newData.roomCode == data.roomCode;
+
+      return validTeam1Update || validTeam2Update;
+    }
+  }
+}
