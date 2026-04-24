@@ -131,7 +131,7 @@ import { BrandHeaderComponent } from '../../shared/components/brand-header.compo
     }
 
     .page {
-      max-width: var(--max-width);
+      max-width: 560px;
       margin: 0 auto;
       padding: var(--space-xl) var(--space-md) var(--space-2xl);
       display: flex;
@@ -157,9 +157,6 @@ import { BrandHeaderComponent } from '../../shared/components/brand-header.compo
     }
 
     .action-card {
-      align-self: center;
-      width: 100%;
-      max-width: 520px;
       background: var(--color-surface);
       border: var(--stroke) solid var(--color-border-strong);
       border-radius: var(--radius-card);
@@ -203,9 +200,6 @@ import { BrandHeaderComponent } from '../../shared/components/brand-header.compo
     }
 
     .sessions {
-      align-self: center;
-      width: 100%;
-      max-width: 520px;
       display: flex;
       flex-direction: column;
       gap: var(--space-md);
