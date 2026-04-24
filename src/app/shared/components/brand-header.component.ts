@@ -114,6 +114,27 @@ import { Component, input } from '@angular/core';
         min-height: 60px;
       }
     }
+
+    // Claim back vertical space on short-height landscape phones
+    @media (orientation: landscape) and (max-height: 500px) {
+      .brand-inner {
+        min-height: 44px;
+        padding: 6px var(--space-md);
+      }
+
+      .logo {
+        width: 28px;
+        height: 28px;
+      }
+
+      .wordmark {
+        font-size: 0.95rem;
+      }
+
+      .tagline {
+        display: none;
+      }
+    }
   `,
 })
 export class BrandHeaderComponent {

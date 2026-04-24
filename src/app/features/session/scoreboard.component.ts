@@ -91,8 +91,10 @@ const COLOR_MAP: Record<string, { bg: string; text: string }> = {
   `,
   styles: `
     :host {
-      display: block;
-      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      overflow: hidden;
       background: var(--color-bg);
     }
 
@@ -133,16 +135,12 @@ const COLOR_MAP: Record<string, { bg: string; text: string }> = {
     }
 
     .scoreboard {
+      flex: 1 1 0;
+      min-height: 0;
       display: flex;
-      min-height: calc(100vh - var(--header-height));
       align-items: stretch;
       position: relative;
       border-top: var(--stroke) solid var(--color-border-strong);
-    }
-
-    .scoreboard.three-team {
-      height: calc(100vh - var(--header-height));
-      min-height: 0;
       overflow: hidden;
     }
 
@@ -165,14 +163,18 @@ const COLOR_MAP: Record<string, { bg: string; text: string }> = {
     }
 
     .team-panel {
-      flex: 1;
+      flex: 1 1 0;
+      min-width: 0;
+      min-height: 0;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: var(--space-lg);
+      padding: clamp(8px, 2vmin, 24px);
+      gap: clamp(8px, 2vmin, 16px);
       transition: background-color 0.3s ease;
       position: relative;
+      overflow: hidden;
     }
 
     .team-panel + .team-panel {
@@ -181,17 +183,17 @@ const COLOR_MAP: Record<string, { bg: string; text: string }> = {
 
     .team-name {
       font-family: var(--font-display);
-      font-size: 1.5rem;
+      font-size: clamp(0.875rem, 3vmin, 1.5rem);
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.15em;
-      margin-bottom: var(--space-md);
       text-align: center;
+      margin: 0;
     }
 
     .team-score {
       font-family: var(--font-mono);
-      font-size: clamp(4rem, 14vw, 8rem);
+      font-size: clamp(2.5rem, 14vmin, 8rem);
       font-weight: 700;
       line-height: 1;
       letter-spacing: -0.04em;
@@ -224,32 +226,14 @@ const COLOR_MAP: Record<string, { bg: string; text: string }> = {
       color: var(--color-accent);
     }
 
-    @media (max-width: 600px) {
+    @media (orientation: portrait) {
       .scoreboard {
         flex-direction: column;
-      }
-
-      .team-panel {
-        min-height: 40vh;
       }
 
       .team-panel + .team-panel {
         border-left: none;
         border-top: var(--stroke) solid var(--color-border-strong);
-      }
-
-      .scoreboard.three-team .team-panel {
-        min-height: 0;
-      }
-
-      .scoreboard.three-team .team-score {
-        font-size: 3.5rem;
-      }
-
-      .scoreboard.three-team .team-name {
-        font-size: 1.125rem;
-        letter-spacing: 0.1em;
-        margin-bottom: var(--space-sm);
       }
 
       .divider {

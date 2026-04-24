@@ -31,17 +31,16 @@ import { TeamKey } from '../../core/models/session.model';
   styles: `
     .controls {
       display: flex;
-      gap: 20px;
+      gap: clamp(12px, 3vmin, 20px);
       justify-content: center;
-      margin-top: 24px;
     }
 
     .score-btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 64px;
-      height: 64px;
+      width: clamp(44px, 9vmin, 64px);
+      height: clamp(44px, 9vmin, 64px);
       border-radius: 999px;
       border: var(--stroke) solid var(--color-border-strong);
       box-shadow: var(--shadow-hard);
@@ -60,9 +59,9 @@ import { TeamKey } from '../../core/models/session.model';
       }
 
       mat-icon {
-        font-size: 32px;
-        width: 32px;
-        height: 32px;
+        font-size: clamp(20px, 5vmin, 32px);
+        width: clamp(20px, 5vmin, 32px);
+        height: clamp(20px, 5vmin, 32px);
       }
     }
 
