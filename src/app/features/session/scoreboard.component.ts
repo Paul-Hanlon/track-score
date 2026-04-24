@@ -120,6 +120,12 @@ const COLOR_MAP: Record<string, { bg: string; text: string }> = {
       position: relative;
     }
 
+    .scoreboard.three-team {
+      height: calc(100vh - 64px);
+      min-height: 0;
+      overflow: hidden;
+    }
+
     .room-code-pill {
       position: absolute;
       top: 12px;
@@ -195,6 +201,19 @@ const COLOR_MAP: Record<string, { bg: string; text: string }> = {
 
       .team-panel {
         min-height: 40vh;
+      }
+
+      .scoreboard.three-team .team-panel {
+        min-height: 0;
+      }
+
+      .scoreboard.three-team .team-score {
+        font-size: 56px;
+      }
+
+      .scoreboard.three-team .team-name {
+        font-size: 18px;
+        margin-bottom: 8px;
       }
 
       .divider {
