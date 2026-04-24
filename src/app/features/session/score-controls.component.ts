@@ -1,5 +1,4 @@
 import { Component, inject, input, computed } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { ScoreService } from '../../core/services/score.service';
 import { SessionService } from '../../core/services/session.service';
@@ -7,13 +6,24 @@ import { TeamKey } from '../../core/models/session.model';
 
 @Component({
   selector: 'app-score-controls',
-  imports: [MatButtonModule, MatIconModule],
+  imports: [MatIconModule],
   template: `
     <div class="controls">
-      <button mat-fab color="warn" [disabled]="scoreIsZero()" (click)="decrement()">
+      <button
+        type="button"
+        class="score-btn decrement"
+        [disabled]="scoreIsZero()"
+        (click)="decrement()"
+        aria-label="Decrement score"
+      >
         <mat-icon>remove</mat-icon>
       </button>
-      <button mat-fab color="primary" (click)="increment()">
+      <button
+        type="button"
+        class="score-btn increment"
+        (click)="increment()"
+        aria-label="Increment score"
+      >
         <mat-icon>add</mat-icon>
       </button>
     </div>
@@ -21,13 +31,49 @@ import { TeamKey } from '../../core/models/session.model';
   styles: `
     .controls {
       display: flex;
-      gap: 16px;
+      gap: 20px;
       justify-content: center;
-      margin-top: 16px;
+      margin-top: 24px;
     }
 
-    .controls button {
+    .score-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 64px;
+      height: 64px;
+      border-radius: 999px;
+      border: var(--stroke) solid var(--color-border-strong);
+      box-shadow: var(--shadow-hard);
+      cursor: pointer;
       touch-action: manipulation;
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+
+      &:not(:disabled):active {
+        transform: translate(1px, 2px);
+        box-shadow: 0 0 0 rgba(11, 16, 38, 0.9);
+      }
+
+      &:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+
+      mat-icon {
+        font-size: 32px;
+        width: 32px;
+        height: 32px;
+      }
+    }
+
+    .increment {
+      background: var(--color-accent);
+      color: var(--color-accent-ink);
+    }
+
+    .decrement {
+      background: var(--color-surface);
+      color: var(--color-text);
     }
   `,
 })

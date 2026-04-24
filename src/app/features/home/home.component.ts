@@ -1,62 +1,58 @@
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { MatButtonModule } from '@angular/material/button';
-import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatIconModule } from '@angular/material/icon';
-import { MatToolbarModule } from '@angular/material/toolbar';
-import { MatListModule } from '@angular/material/list';
-import { MatChipsModule } from '@angular/material/chips';
 import { AuthService } from '../../core/services/auth.service';
 import { SessionService } from '../../core/services/session.service';
 import { AnalyticsService } from '../../core/services/analytics.service';
 import { SavedSession } from '../../core/models/session.model';
+import { BrandHeaderComponent } from '../../shared/components/brand-header.component';
 
 @Component({
   selector: 'app-home',
   imports: [
     FormsModule,
-    MatButtonModule,
-    MatCardModule,
     MatFormFieldModule,
     MatInputModule,
     MatIconModule,
-    MatToolbarModule,
-    MatListModule,
-    MatChipsModule,
+    BrandHeaderComponent,
   ],
   template: `
-    <mat-toolbar color="primary">
-      <span>Track Score</span>
-      <span class="spacer"></span>
+    <app-brand-header>
       <span class="user-name">{{ authService.displayName() }}</span>
-      <button mat-icon-button (click)="signOut()">
+      <button type="button" class="icon-btn" (click)="signOut()" aria-label="Sign out">
         <mat-icon>logout</mat-icon>
       </button>
-    </mat-toolbar>
+    </app-brand-header>
 
-    <div class="home-container">
-      <mat-card class="action-card">
-        <mat-card-header>
-          <mat-card-title>Create Session</mat-card-title>
-          <mat-card-subtitle>Start a new scoring session</mat-card-subtitle>
-        </mat-card-header>
-        <mat-card-actions>
-          <button mat-raised-button color="primary" (click)="createSession()">
+    <main class="page">
+      <section class="hero">
+        <span class="kicker">New bout</span>
+        <h1>Ready when you are.</h1>
+        <p class="lede">Spin up a scoring session or jump into one with a room code.</p>
+      </section>
+
+      <div class="actions-row">
+        <article class="action-card">
+          <div class="action-header">
+            <span class="action-kicker">Host</span>
+            <h2>Create session</h2>
+            <p>Start a new scoring session and invite your crew.</p>
+          </div>
+          <button type="button" class="pill pill-primary" (click)="createSession()">
             <mat-icon>add_circle</mat-icon>
             Create
           </button>
-        </mat-card-actions>
-      </mat-card>
+        </article>
 
-      <mat-card class="action-card">
-        <mat-card-header>
-          <mat-card-title>Join Session</mat-card-title>
-          <mat-card-subtitle>Enter a room code to join</mat-card-subtitle>
-        </mat-card-header>
-        <mat-card-content>
+        <article class="action-card">
+          <div class="action-header">
+            <span class="action-kicker">Join</span>
+            <h2>Enter a room</h2>
+            <p>Use the 6-character code shared by the host.</p>
+          </div>
           <mat-form-field appearance="outline" class="full-width">
             <mat-label>Room Code</mat-label>
             <input
@@ -67,94 +63,225 @@ import { SavedSession } from '../../core/models/session.model';
               (input)="roomCode = roomCode.toUpperCase()"
             />
           </mat-form-field>
-        </mat-card-content>
-        <mat-card-actions>
           <button
-            mat-raised-button
-            color="accent"
+            type="button"
+            class="pill pill-accent"
             [disabled]="roomCode.length !== 6"
             (click)="joinSession()"
           >
             <mat-icon>group_add</mat-icon>
             Join
           </button>
-        </mat-card-actions>
-      </mat-card>
-    </div>
-
-    @if (activeSessions().length > 0) {
-      <div class="previous-sessions">
-        <mat-card class="sessions-card">
-          <mat-card-header>
-            <mat-card-title>Previous Sessions</mat-card-title>
-          </mat-card-header>
-          <mat-card-content>
-            <mat-list>
-              @for (s of activeSessions(); track s.sessionId) {
-                <mat-list-item class="session-item" (click)="rejoinSession(s)">
-                  <span matListItemTitle class="session-code">{{ s.roomCode }}</span>
-                  <span matListItemMeta>
-                    <mat-chip>{{ s.role === 'host' ? 'Host' : 'Viewer' }}</mat-chip>
-                    <mat-icon>chevron_right</mat-icon>
-                  </span>
-                </mat-list-item>
-              }
-            </mat-list>
-          </mat-card-content>
-        </mat-card>
+        </article>
       </div>
-    }
+
+      @if (activeSessions().length > 0) {
+        <section class="sessions">
+          <span class="kicker">Previous sessions</span>
+          <h2 class="sessions-title">Jump back in</h2>
+          <ul class="session-list">
+            @for (s of activeSessions(); track s.sessionId) {
+              <li>
+                <button type="button" class="session-row" (click)="rejoinSession(s)">
+                  <span class="session-code">{{ s.roomCode }}</span>
+                  <span class="session-role chip" [class.chip-ink]="s.role === 'host'">
+                    {{ s.role === 'host' ? 'Host' : 'Viewer' }}
+                  </span>
+                  <mat-icon class="chevron">chevron_right</mat-icon>
+                </button>
+              </li>
+            }
+          </ul>
+        </section>
+      }
+    </main>
   `,
   styles: `
-    .spacer {
-      flex: 1 1 auto;
+    :host {
+      display: block;
+      min-height: 100vh;
+      background: var(--color-bg);
     }
 
     .user-name {
-      margin-right: 8px;
-      font-size: 14px;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--color-text-muted);
+      margin-right: var(--space-sm);
     }
 
-    .home-container {
-      display: flex;
+    .icon-btn {
+      display: inline-flex;
+      align-items: center;
       justify-content: center;
-      gap: 24px;
-      padding: 48px 16px;
-      flex-wrap: wrap;
+      width: 40px;
+      height: 40px;
+      border-radius: var(--radius-sm);
+      border: var(--stroke) solid var(--color-border-strong);
+      background: var(--color-surface);
+      color: var(--color-text);
+      box-shadow: var(--shadow-hard);
+      cursor: pointer;
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+
+      &:hover {
+        transform: translate(1px, 1px);
+        box-shadow: 0 1px 0 rgba(11, 16, 38, 0.9);
+      }
+    }
+
+    .page {
+      max-width: var(--max-width);
+      margin: 0 auto;
+      padding: var(--space-xl) var(--space-md) var(--space-2xl);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xl);
+    }
+
+    .hero {
+      padding: var(--space-xl) 0 var(--space-sm);
+
+      h1 {
+        font-family: var(--font-display);
+        font-size: clamp(2rem, 6vw, 3rem);
+        letter-spacing: -0.02em;
+        margin-top: var(--space-xs);
+      }
+
+      .lede {
+        margin-top: var(--space-sm);
+        color: var(--color-text-secondary);
+        max-width: 44ch;
+      }
+    }
+
+    .actions-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: var(--space-lg);
     }
 
     .action-card {
-      max-width: 360px;
-      width: 100%;
+      background: var(--color-surface);
+      border: var(--stroke) solid var(--color-border-strong);
+      border-radius: var(--radius-card);
+      box-shadow: var(--shadow-hard);
+      padding: var(--space-lg);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-md);
+    }
+
+    .action-header {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+
+      h2 {
+        font-family: var(--font-display);
+        font-size: 1.375rem;
+      }
+
+      p {
+        color: var(--color-text-secondary);
+        font-size: 0.9rem;
+      }
+    }
+
+    .action-kicker {
+      font-family: var(--font-mono);
+      font-size: 0.6875rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--color-primary);
     }
 
     .full-width {
       width: 100%;
     }
 
-    mat-card-content {
-      padding-top: 16px;
+    .pill {
+      align-self: stretch;
     }
 
-    .previous-sessions {
+    .sessions {
       display: flex;
-      justify-content: center;
-      padding: 0 16px 48px;
+      flex-direction: column;
+      gap: var(--space-md);
     }
 
-    .sessions-card {
-      max-width: 744px;
+    .sessions-title {
+      font-family: var(--font-display);
+      font-size: 1.5rem;
+    }
+
+    .session-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+    }
+
+    .session-row {
       width: 100%;
-    }
-
-    .session-item {
+      display: flex;
+      align-items: center;
+      gap: var(--space-md);
+      padding: var(--space-md);
+      background: var(--color-surface);
+      border: var(--stroke) solid var(--color-border-strong);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-hard);
       cursor: pointer;
+      text-align: left;
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+
+      &:hover {
+        transform: translate(1px, 1px);
+        box-shadow: 0 1px 0 rgba(11, 16, 38, 0.9);
+      }
     }
 
     .session-code {
-      font-family: monospace;
-      font-size: 16px;
-      letter-spacing: 2px;
+      flex: 1;
+      font-family: var(--font-mono);
+      font-size: 1.125rem;
+      letter-spacing: 0.2em;
+      font-weight: 700;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 10px;
+      border-radius: var(--radius-chip);
+      border: var(--stroke) solid var(--color-border-strong);
+      background: var(--color-surface-alt);
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .chip-ink {
+      background: var(--color-text);
+      color: var(--color-accent);
+    }
+
+    .chevron {
+      color: var(--color-text-muted);
+    }
+
+    @media (max-width: 480px) {
+      .hero {
+        padding-top: var(--space-md);
+      }
     }
   `,
 })

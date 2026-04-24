@@ -1,12 +1,9 @@
-import { Component, inject, OnInit, OnDestroy, computed } from '@angular/core';
+import { Component, inject, OnInit, OnDestroy } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { MatToolbarModule } from '@angular/material/toolbar';
-import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { MatCardModule } from '@angular/material/card';
 import { SessionService } from '../../core/services/session.service';
-import { AuthService } from '../../core/services/auth.service';
 import { ScoreControlsComponent } from './score-controls.component';
+import { BrandHeaderComponent } from '../../shared/components/brand-header.component';
 
 const COLOR_MAP: Record<string, { bg: string; text: string }> = {
   blue: { bg: '#1565c0', text: '#ffffff' },
@@ -16,33 +13,25 @@ const COLOR_MAP: Record<string, { bg: string; text: string }> = {
 
 @Component({
   selector: 'app-scoreboard',
-  imports: [
-    MatToolbarModule,
-    MatButtonModule,
-    MatIconModule,
-    MatCardModule,
-    ScoreControlsComponent,
-  ],
+  imports: [MatIconModule, ScoreControlsComponent, BrandHeaderComponent],
   template: `
-    <mat-toolbar color="primary">
-      <span>Scoreboard</span>
-      <span class="spacer"></span>
+    <app-brand-header tagline="live scoreboard">
       @if (sessionService.isHost()) {
-        <button mat-icon-button (click)="goToLobby()">
+        <button type="button" class="icon-btn" (click)="goToLobby()" aria-label="Lobby settings">
           <mat-icon>settings</mat-icon>
         </button>
       }
-      <button mat-icon-button (click)="leave()">
+      <button type="button" class="icon-btn" (click)="leave()" aria-label="Leave">
         <mat-icon>exit_to_app</mat-icon>
       </button>
-    </mat-toolbar>
+    </app-brand-header>
 
     @if (session(); as s) {
       @if (s.status === 'closed') {
         <div class="closed-banner">
           <mat-icon>info</mat-icon>
           This session has been closed by the host.
-          <button mat-button (click)="leave()">Return Home</button>
+          <button type="button" class="pill pill-primary" (click)="leave()">Return Home</button>
         </div>
       }
 
@@ -56,7 +45,7 @@ const COLOR_MAP: Record<string, { bg: string; text: string }> = {
           [style.background-color]="getColor(s.teams.team1.color).bg"
           [style.color]="getColor(s.teams.team1.color).text"
         >
-          <div class="team-name">{{ s.teams.team1.name }}</div>
+          <div class="team-name">{{ s.teams.team1.name || 'Team 1' }}</div>
           <div class="team-score">{{ s.teams.team1.score }}</div>
           @if (sessionService.myTeams().includes('team1')) {
             <app-score-controls team="team1" />
@@ -77,7 +66,7 @@ const COLOR_MAP: Record<string, { bg: string; text: string }> = {
           [style.background-color]="getColor(s.teams.team2.color).bg"
           [style.color]="getColor(s.teams.team2.color).text"
         >
-          <div class="team-name">{{ s.teams.team2.name }}</div>
+          <div class="team-name">{{ s.teams.team2.name || 'Team 2' }}</div>
           <div class="team-score">{{ s.teams.team2.score }}</div>
           @if (sessionService.myTeams().includes('team2')) {
             <app-score-controls team="team2" />
@@ -90,7 +79,7 @@ const COLOR_MAP: Record<string, { bg: string; text: string }> = {
             [style.background-color]="getColor(team3.color).bg"
             [style.color]="getColor(team3.color).text"
           >
-            <div class="team-name">{{ team3.name }}</div>
+            <div class="team-name">{{ team3.name || 'Team 3' }}</div>
             <div class="team-score">{{ team3.score }}</div>
             @if (sessionService.myTeams().includes('team3')) {
               <app-score-controls team="team3" />
@@ -101,27 +90,58 @@ const COLOR_MAP: Record<string, { bg: string; text: string }> = {
     }
   `,
   styles: `
-    .spacer { flex: 1 1 auto; }
+    :host {
+      display: block;
+      min-height: 100vh;
+      background: var(--color-bg);
+    }
+
+    .icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 40px;
+      height: 40px;
+      border-radius: var(--radius-sm);
+      border: var(--stroke) solid var(--color-border-strong);
+      background: var(--color-surface);
+      color: var(--color-text);
+      box-shadow: var(--shadow-hard);
+      cursor: pointer;
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+
+      &:hover {
+        transform: translate(1px, 1px);
+        box-shadow: 0 1px 0 rgba(11, 16, 38, 0.9);
+      }
+    }
 
     .closed-banner {
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 8px;
-      padding: 16px;
-      background: var(--mat-sys-error-container);
-      color: var(--mat-sys-on-error-container);
+      gap: var(--space-sm);
+      padding: var(--space-md);
+      background: var(--color-error);
+      color: #fff;
+      font-family: var(--font-display);
+      font-weight: 600;
+
+      .pill {
+        margin-left: var(--space-sm);
+      }
     }
 
     .scoreboard {
       display: flex;
-      min-height: calc(100vh - 64px);
+      min-height: calc(100vh - var(--header-height));
       align-items: stretch;
       position: relative;
+      border-top: var(--stroke) solid var(--color-border-strong);
     }
 
     .scoreboard.three-team {
-      height: calc(100vh - 64px);
+      height: calc(100vh - var(--header-height));
       min-height: 0;
       overflow: hidden;
     }
@@ -131,15 +151,17 @@ const COLOR_MAP: Record<string, { bg: string; text: string }> = {
       top: 12px;
       left: 50%;
       transform: translateX(-50%);
-      padding: 4px 14px;
+      padding: 6px 16px;
       border-radius: 999px;
-      background: var(--mat-sys-surface-variant);
-      color: var(--mat-sys-on-surface-variant);
-      font-family: monospace;
-      font-size: 14px;
-      letter-spacing: 3px;
+      background: var(--color-text);
+      color: var(--color-accent);
+      border: var(--stroke) solid var(--color-accent);
+      font-family: var(--font-mono);
+      font-size: 0.8125rem;
+      font-weight: 700;
+      letter-spacing: 0.25em;
       z-index: 2;
-      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+      box-shadow: var(--shadow-hard);
     }
 
     .team-panel {
@@ -148,23 +170,31 @@ const COLOR_MAP: Record<string, { bg: string; text: string }> = {
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: 24px;
+      padding: var(--space-lg);
       transition: background-color 0.3s ease;
+      position: relative;
+    }
+
+    .team-panel + .team-panel {
+      border-left: var(--stroke) solid var(--color-border-strong);
     }
 
     .team-name {
-      font-size: 24px;
-      font-weight: 500;
+      font-family: var(--font-display);
+      font-size: 1.5rem;
+      font-weight: 700;
       text-transform: uppercase;
-      letter-spacing: 2px;
-      margin-bottom: 16px;
+      letter-spacing: 0.15em;
+      margin-bottom: var(--space-md);
+      text-align: center;
     }
 
     .team-score {
-      font-size: 120px;
-      font-weight: bold;
+      font-family: var(--font-mono);
+      font-size: clamp(4rem, 14vw, 8rem);
+      font-weight: 700;
       line-height: 1;
-      font-family: monospace;
+      letter-spacing: -0.04em;
     }
 
     .divider {
@@ -172,22 +202,26 @@ const COLOR_MAP: Record<string, { bg: string; text: string }> = {
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: 0 16px;
-      background: var(--mat-sys-surface-variant);
+      padding: 0 var(--space-md);
+      background: var(--color-text);
+      color: var(--color-accent);
+      border-left: var(--stroke) solid var(--color-border-strong);
+      border-right: var(--stroke) solid var(--color-border-strong);
     }
 
     .vs {
-      font-size: 24px;
-      font-weight: bold;
-      color: var(--mat-sys-on-surface-variant);
+      font-family: var(--font-display);
+      font-size: 1.5rem;
+      font-weight: 700;
+      letter-spacing: 0.2em;
     }
 
     .room-code-display {
-      margin-top: 8px;
-      font-size: 12px;
-      font-family: monospace;
-      color: var(--mat-sys-on-surface-variant);
-      letter-spacing: 2px;
+      margin-top: var(--space-sm);
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      letter-spacing: 0.25em;
+      color: var(--color-accent);
     }
 
     @media (max-width: 600px) {
@@ -195,12 +229,13 @@ const COLOR_MAP: Record<string, { bg: string; text: string }> = {
         flex-direction: column;
       }
 
-      .team-score {
-        font-size: 72px;
-      }
-
       .team-panel {
         min-height: 40vh;
+      }
+
+      .team-panel + .team-panel {
+        border-left: none;
+        border-top: var(--stroke) solid var(--color-border-strong);
       }
 
       .scoreboard.three-team .team-panel {
@@ -208,18 +243,23 @@ const COLOR_MAP: Record<string, { bg: string; text: string }> = {
       }
 
       .scoreboard.three-team .team-score {
-        font-size: 56px;
+        font-size: 3.5rem;
       }
 
       .scoreboard.three-team .team-name {
-        font-size: 18px;
-        margin-bottom: 8px;
+        font-size: 1.125rem;
+        letter-spacing: 0.1em;
+        margin-bottom: var(--space-sm);
       }
 
       .divider {
-        padding: 8px;
+        padding: var(--space-sm);
         flex-direction: row;
-        gap: 16px;
+        gap: var(--space-md);
+        border-left: none;
+        border-right: none;
+        border-top: var(--stroke) solid var(--color-border-strong);
+        border-bottom: var(--stroke) solid var(--color-border-strong);
       }
     }
   `,

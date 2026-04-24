@@ -1,232 +1,283 @@
 import { Component, inject, OnInit, OnDestroy, computed } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { MatButtonModule } from '@angular/material/button';
-import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
-import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatListModule } from '@angular/material/list';
 import { MatMenuModule } from '@angular/material/menu';
-import { MatChipsModule } from '@angular/material/chips';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { SessionService } from '../../core/services/session.service';
 import { AuthService } from '../../core/services/auth.service';
 import { AnalyticsService } from '../../core/services/analytics.service';
 import { TeamConfigComponent } from './team-config.component';
 import { TeamKey } from '../../core/models/session.model';
+import { BrandHeaderComponent } from '../../shared/components/brand-header.component';
 
 @Component({
   selector: 'app-session-lobby',
   imports: [
-    MatButtonModule,
-    MatCardModule,
     MatIconModule,
-    MatToolbarModule,
     MatListModule,
     MatMenuModule,
-    MatChipsModule,
     MatSnackBarModule,
     TeamConfigComponent,
+    BrandHeaderComponent,
   ],
   template: `
-    <mat-toolbar color="primary">
-      <span>Session Lobby</span>
-      <span class="spacer"></span>
-      <button mat-icon-button (click)="closeSession()">
+    <app-brand-header tagline="session lobby">
+      <button type="button" class="icon-btn" (click)="closeSession()" aria-label="End session">
         <mat-icon>close</mat-icon>
       </button>
-    </mat-toolbar>
+    </app-brand-header>
 
     @if (session(); as s) {
-      <div class="lobby-container">
-        <mat-card class="room-code-card">
-          <mat-card-header>
-            <mat-card-title>Room Code</mat-card-title>
-          </mat-card-header>
-          <mat-card-content>
-            <div class="room-code">{{ s.roomCode }}</div>
-            <div class="room-code-actions">
-              <button mat-button (click)="copyRoomCode(s.roomCode)">
-                <mat-icon>content_copy</mat-icon> Copy Code
-              </button>
-              <button mat-button (click)="shareLink(s.roomCode)">
-                <mat-icon>share</mat-icon> Share Link
-              </button>
-            </div>
-          </mat-card-content>
-        </mat-card>
+      <main class="lobby-container">
+        <section class="room-code-hero">
+          <span class="kicker-light">Room code</span>
+          <div class="room-code">{{ s.roomCode }}</div>
+          <div class="room-code-actions">
+            <button type="button" class="pill pill-accent" (click)="copyRoomCode(s.roomCode)">
+              <mat-icon>content_copy</mat-icon> Copy code
+            </button>
+            <button type="button" class="pill pill-ghost-on-ink" (click)="shareLink(s.roomCode)">
+              <mat-icon>share</mat-icon> Share link
+            </button>
+          </div>
+        </section>
 
         <div class="teams-row">
-          <mat-card class="team-card">
-            <mat-card-header>
-              <mat-card-title>Team 1</mat-card-title>
+          <article class="team-card">
+            <div class="team-card-head">
+              <span class="kicker">Team 1</span>
               @if (!s.teams.team1.name && !team1Config.showNameField()) {
-                <button mat-icon-button (click)="team1Config.showNameField.set(true)">
+                <button type="button" class="icon-btn icon-btn-sm" (click)="team1Config.showNameField.set(true)" aria-label="Name team 1">
                   <mat-icon>edit</mat-icon>
                 </button>
               }
-            </mat-card-header>
-            <mat-card-content>
-              <app-team-config #team1Config teamKey="team1" [team]="s.teams.team1" />
-            </mat-card-content>
-          </mat-card>
+            </div>
+            <app-team-config #team1Config teamKey="team1" [team]="s.teams.team1" />
+          </article>
 
-          <mat-card class="team-card">
-            <mat-card-header>
-              <mat-card-title>Team 2</mat-card-title>
+          <article class="team-card">
+            <div class="team-card-head">
+              <span class="kicker">Team 2</span>
               @if (!s.teams.team2.name && !team2Config.showNameField()) {
-                <button mat-icon-button (click)="team2Config.showNameField.set(true)">
+                <button type="button" class="icon-btn icon-btn-sm" (click)="team2Config.showNameField.set(true)" aria-label="Name team 2">
                   <mat-icon>edit</mat-icon>
                 </button>
               }
-            </mat-card-header>
-            <mat-card-content>
-              <app-team-config #team2Config teamKey="team2" [team]="s.teams.team2" />
-            </mat-card-content>
-          </mat-card>
+            </div>
+            <app-team-config #team2Config teamKey="team2" [team]="s.teams.team2" />
+          </article>
 
           @if (s.teams.team3; as team3) {
-            <mat-card class="team-card">
-              <mat-card-header>
-                <mat-card-title>Team 3</mat-card-title>
+            <article class="team-card">
+              <div class="team-card-head">
+                <span class="kicker">Team 3</span>
                 @if (!team3.name && !team3Config.showNameField()) {
-                  <button mat-icon-button (click)="team3Config.showNameField.set(true)">
+                  <button type="button" class="icon-btn icon-btn-sm" (click)="team3Config.showNameField.set(true)" aria-label="Name team 3">
                     <mat-icon>edit</mat-icon>
                   </button>
                 }
-              </mat-card-header>
-              <mat-card-content>
-                <app-team-config #team3Config teamKey="team3" [team]="team3" />
-              </mat-card-content>
-            </mat-card>
+              </div>
+              <app-team-config #team3Config teamKey="team3" [team]="team3" />
+            </article>
           }
         </div>
 
         @if (!s.teams.team3 && sessionService.isHost()) {
           <div class="add-team-row">
-            <button mat-stroked-button (click)="addTeam3()">
+            <button type="button" class="pill" (click)="addTeam3()">
               <mat-icon>group_add</mat-icon>
               Add Team 3
             </button>
           </div>
         }
 
-        <mat-card class="participants-card">
-          <mat-card-header>
-            <mat-card-title>Participants ({{ participantList().length }})</mat-card-title>
-          </mat-card-header>
-          <mat-card-content>
-            <mat-list>
-              @for (p of participantList(); track p.uid) {
-                <mat-list-item>
-                  <span matListItemTitle>{{ p.displayName }}</span>
-                  <span matListItemMeta>
-                    @if (p.role === 'host') {
-                      <mat-chip>Host</mat-chip>
-                    } @else {
-                      @if (p.role === 'scoreKeeper') {
-                        <mat-chip>
-                          @if (s.teams.team1.scoreKeeperUid === p.uid) {
-                            <span class="color-dot" [style.background]="colorMap[s.teams.team1.color]"></span>
-                          }
-                          @if (s.teams.team2.scoreKeeperUid === p.uid) {
-                            <span class="color-dot" [style.background]="colorMap[s.teams.team2.color]"></span>
-                          }
-                          @if (s.teams.team3 && s.teams.team3.scoreKeeperUid === p.uid) {
-                            <span class="color-dot" [style.background]="colorMap[s.teams.team3.color]"></span>
-                          }
-                          Score Keeper
-                        </mat-chip>
-                      } @else {
-                        <mat-chip>Viewer</mat-chip>
-                      }
-                      <button mat-icon-button [matMenuTriggerFor]="roleMenu">
-                        <mat-icon>more_vert</mat-icon>
-                      </button>
-                      <mat-menu #roleMenu="matMenu">
-                        <button mat-menu-item (click)="promote(p.uid, 'team1')">
+        <section class="participants-card">
+          <div class="section-head">
+            <span class="kicker">Roster</span>
+            <h2>Participants ({{ participantList().length }})</h2>
+          </div>
+          <mat-list class="participant-list">
+            @for (p of participantList(); track p.uid) {
+              <mat-list-item>
+                <span matListItemTitle class="participant-name">{{ p.displayName }}</span>
+                <span matListItemMeta class="participant-meta">
+                  @if (p.role === 'host') {
+                    <span class="chip chip-ink">Host</span>
+                  } @else {
+                    @if (p.role === 'scoreKeeper') {
+                      <span class="chip chip-keeper">
+                        @if (s.teams.team1.scoreKeeperUid === p.uid) {
                           <span class="color-dot" [style.background]="colorMap[s.teams.team1.color]"></span>
-                          Score Keeper{{ s.teams.team1.name ? ' - ' + s.teams.team1.name : '' }}
-                        </button>
-                        <button mat-menu-item (click)="promote(p.uid, 'team2')">
-                          <span class="color-dot" [style.background]="colorMap[s.teams.team2.color]"></span>
-                          Score Keeper{{ s.teams.team2.name ? ' - ' + s.teams.team2.name : '' }}
-                        </button>
-                        @if (s.teams.team3; as team3) {
-                          <button mat-menu-item (click)="promote(p.uid, 'team3')">
-                            <span class="color-dot" [style.background]="colorMap[team3.color]"></span>
-                            Score Keeper{{ team3.name ? ' - ' + team3.name : '' }}
-                          </button>
                         }
-                        <button mat-menu-item (click)="promoteAll(p.uid)">
-                          <mat-icon>groups</mat-icon>
-                          Score Keeper - All teams
-                        </button>
-                        <button mat-menu-item (click)="demote(p.uid)">
-                          Viewer
-                        </button>
-                      </mat-menu>
+                        @if (s.teams.team2.scoreKeeperUid === p.uid) {
+                          <span class="color-dot" [style.background]="colorMap[s.teams.team2.color]"></span>
+                        }
+                        @if (s.teams.team3 && s.teams.team3.scoreKeeperUid === p.uid) {
+                          <span class="color-dot" [style.background]="colorMap[s.teams.team3.color]"></span>
+                        }
+                        Score Keeper
+                      </span>
+                    } @else {
+                      <span class="chip">Viewer</span>
                     }
-                  </span>
-                </mat-list-item>
-              }
-            </mat-list>
-          </mat-card-content>
-        </mat-card>
+                    <button
+                      type="button"
+                      mat-icon-button
+                      class="icon-btn icon-btn-sm"
+                      [matMenuTriggerFor]="roleMenu"
+                      aria-label="Change role"
+                    >
+                      <mat-icon>more_vert</mat-icon>
+                    </button>
+                    <mat-menu #roleMenu="matMenu">
+                      <button mat-menu-item (click)="promote(p.uid, 'team1')">
+                        <span class="color-dot" [style.background]="colorMap[s.teams.team1.color]"></span>
+                        Score Keeper{{ s.teams.team1.name ? ' - ' + s.teams.team1.name : '' }}
+                      </button>
+                      <button mat-menu-item (click)="promote(p.uid, 'team2')">
+                        <span class="color-dot" [style.background]="colorMap[s.teams.team2.color]"></span>
+                        Score Keeper{{ s.teams.team2.name ? ' - ' + s.teams.team2.name : '' }}
+                      </button>
+                      @if (s.teams.team3; as team3) {
+                        <button mat-menu-item (click)="promote(p.uid, 'team3')">
+                          <span class="color-dot" [style.background]="colorMap[team3.color]"></span>
+                          Score Keeper{{ team3.name ? ' - ' + team3.name : '' }}
+                        </button>
+                      }
+                      <button mat-menu-item (click)="promoteAll(p.uid)">
+                        <mat-icon>groups</mat-icon>
+                        Score Keeper - All teams
+                      </button>
+                      <button mat-menu-item (click)="demote(p.uid)">
+                        Viewer
+                      </button>
+                    </mat-menu>
+                  }
+                </span>
+              </mat-list-item>
+            }
+          </mat-list>
+        </section>
 
         <div class="actions">
-          <button mat-raised-button color="primary" (click)="goToScoreboard()">
+          <button type="button" class="pill pill-primary" (click)="goToScoreboard()">
             <mat-icon>scoreboard</mat-icon>
             Go to Scoreboard
           </button>
-          <button mat-raised-button color="warn" (click)="closeSession()">
+          <button type="button" class="pill pill-warn" (click)="closeSession()">
             <mat-icon>cancel</mat-icon>
             Close Session
           </button>
         </div>
-      </div>
+      </main>
     }
   `,
   styles: `
-    .spacer { flex: 1 1 auto; }
-
-    .lobby-container {
-      max-width: 800px;
-      margin: 24px auto;
-      padding: 0 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 24px;
+    :host {
+      display: block;
+      min-height: 100vh;
+      background: var(--color-bg);
     }
 
-    .room-code-card mat-card-content {
-      display: flex;
+    .icon-btn {
+      display: inline-flex;
       align-items: center;
-      gap: 16px;
-      padding-top: 16px;
-      flex-wrap: wrap;
+      justify-content: center;
+      width: 40px;
+      height: 40px;
+      border-radius: var(--radius-sm);
+      border: var(--stroke) solid var(--color-border-strong);
+      background: var(--color-surface);
+      color: var(--color-text);
+      box-shadow: var(--shadow-hard);
+      cursor: pointer;
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+
+      &:hover {
+        transform: translate(1px, 1px);
+        box-shadow: 0 1px 0 rgba(11, 16, 38, 0.9);
+      }
+    }
+
+    .icon-btn-sm {
+      width: 32px;
+      height: 32px;
+    }
+
+    .lobby-container {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: var(--space-xl) var(--space-md) var(--space-2xl);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-lg);
+    }
+
+    .room-code-hero {
+      background: var(--color-text);
+      color: var(--color-surface);
+      border: var(--stroke) solid var(--color-border-strong);
+      border-radius: var(--radius-card);
+      box-shadow: var(--shadow-hard);
+      padding: var(--space-lg) var(--space-xl);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+    }
+
+    .kicker-light {
+      font-family: var(--font-mono);
+      font-size: 0.6875rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--color-accent);
+    }
+
+    .room-code {
+      font-family: var(--font-mono);
+      font-size: clamp(2.5rem, 8vw, 3.5rem);
+      font-weight: 700;
+      letter-spacing: 0.25em;
+      line-height: 1;
+      margin: var(--space-xs) 0 var(--space-md);
     }
 
     .room-code-actions {
       display: flex;
-      gap: 8px;
-    }
-
-    .room-code {
-      font-size: 36px;
-      font-weight: bold;
-      letter-spacing: 8px;
-      font-family: monospace;
-    }
-
-    .teams-row {
-      display: flex;
-      gap: 24px;
+      gap: var(--space-sm);
       flex-wrap: wrap;
     }
 
+    .pill-ghost-on-ink {
+      background: transparent;
+      color: var(--color-surface);
+      border-color: rgba(255, 255, 255, 0.4);
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.5);
+    }
+
+    .teams-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: var(--space-lg);
+    }
+
     .team-card {
-      flex: 1;
-      min-width: 280px;
+      background: var(--color-surface);
+      border: var(--stroke) solid var(--color-border-strong);
+      border-radius: var(--radius-card);
+      box-shadow: var(--shadow-hard);
+      padding: var(--space-lg);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-md);
+    }
+
+    .team-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
     }
 
     .add-team-row {
@@ -234,33 +285,88 @@ import { TeamKey } from '../../core/models/session.model';
       justify-content: center;
     }
 
-    .team-card mat-card-header {
+    .participants-card {
+      background: var(--color-surface);
+      border: var(--stroke) solid var(--color-border-strong);
+      border-radius: var(--radius-card);
+      box-shadow: var(--shadow-hard);
+      padding: var(--space-lg);
       display: flex;
+      flex-direction: column;
+      gap: var(--space-md);
+    }
+
+    .section-head {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+
+      h2 {
+        font-family: var(--font-display);
+        font-size: 1.25rem;
+      }
+    }
+
+    .participant-list {
+      padding: 0;
+    }
+
+    .participant-name {
+      font-family: var(--font-display);
+      font-weight: 600;
+      color: var(--color-text);
+    }
+
+    .participant-meta {
+      display: inline-flex;
       align-items: center;
+      gap: 8px;
     }
 
-    .team-card mat-card-content {
-      padding-top: 16px;
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: var(--radius-chip);
+      border: var(--stroke) solid var(--color-border-strong);
+      background: var(--color-surface-alt);
+      color: var(--color-text);
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
     }
 
-    .participants-card mat-card-content {
-      padding-top: 8px;
+    .chip-ink {
+      background: var(--color-text);
+      color: var(--color-accent);
+    }
+
+    .chip-keeper {
+      background: var(--color-accent);
+      color: var(--color-accent-ink);
     }
 
     .color-dot {
       display: inline-block;
-      width: 12px;
-      height: 12px;
+      width: 10px;
+      height: 10px;
       border-radius: 50%;
-      border: 1px solid #ccc;
-      margin-right: 8px;
-      vertical-align: middle;
+      border: 1px solid rgba(11, 16, 38, 0.4);
     }
 
     .actions {
       display: flex;
-      gap: 16px;
+      gap: var(--space-md);
       justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .pill-warn {
+      background: var(--color-error);
+      color: #fff;
     }
   `,
 })

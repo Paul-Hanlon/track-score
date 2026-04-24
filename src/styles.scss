@@ -1,39 +1,178 @@
-// Include theming for Angular Material with `mat.theme()`.
-// This Sass mixin will define CSS variables that are used for styling Angular Material
-// components according to the Material 3 design spec.
-// Learn more about theming and how to use it for your application's
-// custom components at https://material.angular.dev/guide/theming
 @use '@angular/material' as mat;
+
+// TRACK design tokens — ported from jrda-rules
+:root {
+  --color-primary: #ff5a1f;
+  --color-primary-light: #ff7a47;
+  --color-primary-dark: #d9430f;
+  --color-primary-soft: #ffe1d2;
+
+  --color-accent: #c7ff3f;
+  --color-accent-ink: #0b1026;
+
+  --color-secondary: #0b1026;
+  --color-secondary-light: #1c2450;
+
+  --color-bg: #f4f1e9;
+  --color-surface: #ffffff;
+  --color-surface-alt: #ede9de;
+  --color-text: #0b1026;
+  --color-text-secondary: #2a3050;
+  --color-text-muted: #6a6f85;
+  --color-border: #d9d4c4;
+  --color-border-strong: #0b1026;
+  --color-border-light: #e4dfd0;
+
+  --color-success: #2ba463;
+  --color-error: #e43a3a;
+
+  --font-heading: 'Space Grotesk', system-ui, sans-serif;
+  --font-display: 'Space Grotesk', 'Archivo Black', system-ui, sans-serif;
+  --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+
+  --space-xs: 0.25rem;
+  --space-sm: 0.5rem;
+  --space-md: 1rem;
+  --space-lg: 1.5rem;
+  --space-xl: 2rem;
+  --space-2xl: 3rem;
+
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-card: 1.125rem;
+  --radius-chip: 999px;
+  --stroke: 2px;
+
+  --shadow-hard: 0 2px 0 rgba(11, 16, 38, 0.9);
+  --shadow-md: 0 4px 18px rgba(11, 16, 38, 0.08);
+  --shadow-lg: 0 12px 30px rgba(11, 16, 38, 0.14);
+
+  --header-height: 72px;
+  --max-width: 1200px;
+}
 
 html {
   height: 100%;
   @include mat.theme(
     (
       color: (
-        primary: mat.$azure-palette,
-        tertiary: mat.$blue-palette,
+        primary: mat.$orange-palette,
+        tertiary: mat.$spring-green-palette,
       ),
-      typography: Roboto,
+      typography: (
+        plain-family: 'Inter',
+        brand-family: 'Space Grotesk',
+      ),
       density: 0,
     )
   );
+
+  // Remap Material's M3 system variables to TRACK tokens
+  --mat-sys-primary: var(--color-primary);
+  --mat-sys-on-primary: #ffffff;
+  --mat-sys-primary-container: var(--color-primary-soft);
+  --mat-sys-on-primary-container: var(--color-primary-dark);
+
+  --mat-sys-secondary: var(--color-secondary);
+  --mat-sys-on-secondary: #ffffff;
+  --mat-sys-secondary-container: var(--color-secondary-light);
+  --mat-sys-on-secondary-container: #ffffff;
+
+  --mat-sys-tertiary: var(--color-accent);
+  --mat-sys-on-tertiary: var(--color-accent-ink);
+
+  --mat-sys-background: var(--color-bg);
+  --mat-sys-on-background: var(--color-text);
+  --mat-sys-surface: var(--color-surface);
+  --mat-sys-surface-container: var(--color-surface);
+  --mat-sys-surface-container-low: var(--color-surface);
+  --mat-sys-surface-container-high: var(--color-surface-alt);
+  --mat-sys-on-surface: var(--color-text);
+  --mat-sys-surface-variant: var(--color-surface-alt);
+  --mat-sys-on-surface-variant: var(--color-text-secondary);
+  --mat-sys-outline: var(--color-border);
+  --mat-sys-outline-variant: var(--color-border-light);
+
+  --mat-sys-error: var(--color-error);
+  --mat-sys-error-container: #ffd9d4;
+  --mat-sys-on-error-container: var(--color-error);
 }
 
 body {
-  // Default the application to a light color theme. This can be changed to
-  // `dark` to enable the dark color theme, or to `light dark` to defer to the
-  // user's system settings.
   color-scheme: light;
-
-  // Set a default background, font and text colors for the application using
-  // Angular Material's system-level CSS variables. Learn more about these
-  // variables at https://material.angular.dev/guide/system-variables
-  background-color: var(--mat-sys-surface);
-  color: var(--mat-sys-on-surface);
-  font: var(--mat-sys-body-medium);
-
-  // Reset the user agent margin.
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: 1rem;
+  line-height: 1.6;
   margin: 0;
   height: 100%;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
-/* You can add global styles to this file, and also import other style files */
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  margin: 0;
+}
+
+// Reusable brand motifs
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 18px;
+  min-height: 44px;
+  border-radius: 999px;
+  border: var(--stroke) solid var(--color-border-strong);
+  box-shadow: var(--shadow-hard);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.875rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+  background: var(--color-surface);
+  color: var(--color-text);
+
+  &:hover:not(:disabled) {
+    transform: translate(1px, 1px);
+    box-shadow: 0 1px 0 rgba(11, 16, 38, 0.9);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+.pill-primary { background: var(--color-primary); color: #fff; }
+.pill-accent { background: var(--color-accent); color: var(--color-accent-ink); }
+.pill-ink { background: var(--color-text); color: var(--color-accent); }
+
+.card-hard {
+  background: var(--color-surface);
+  border: var(--stroke) solid var(--color-border-strong);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-hard);
+}
+
+.kicker {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--color-primary);
+  font-weight: 500;
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
