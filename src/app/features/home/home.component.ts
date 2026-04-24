@@ -34,46 +34,32 @@ import { BrandHeaderComponent } from '../../shared/components/brand-header.compo
         <p class="lede">Spin up a scoring session or jump into one with a room code.</p>
       </section>
 
-      <div class="actions-row">
-        <article class="action-card">
-          <div class="action-header">
-            <span class="action-kicker">Host</span>
-            <h2>Create session</h2>
-            <p>Start a new scoring session and invite your crew.</p>
-          </div>
-          <button type="button" class="pill pill-primary" (click)="createSession()">
-            <mat-icon>add_circle</mat-icon>
-            Create
-          </button>
-        </article>
-
-        <article class="action-card">
-          <div class="action-header">
-            <span class="action-kicker">Join</span>
-            <h2>Enter a room</h2>
-            <p>Use the 6-character code shared by the host.</p>
-          </div>
-          <mat-form-field appearance="outline" class="full-width">
-            <mat-label>Room Code</mat-label>
-            <input
-              matInput
-              [(ngModel)]="roomCode"
-              placeholder="e.g. A3X9K2"
-              maxlength="6"
-              (input)="roomCode = roomCode.toUpperCase()"
-            />
-          </mat-form-field>
-          <button
-            type="button"
-            class="pill pill-accent"
-            [disabled]="roomCode.length !== 6"
-            (click)="joinSession()"
-          >
-            <mat-icon>group_add</mat-icon>
-            Join
-          </button>
-        </article>
-      </div>
+      <article class="action-card">
+        <div class="action-header">
+          <span class="action-kicker">Join</span>
+          <h2>Enter a room</h2>
+          <p>Use the 6-character code shared by the host.</p>
+        </div>
+        <mat-form-field appearance="outline" class="full-width">
+          <mat-label>Room Code</mat-label>
+          <input
+            matInput
+            [(ngModel)]="roomCode"
+            placeholder="e.g. A3X9K2"
+            maxlength="6"
+            (input)="roomCode = roomCode.toUpperCase()"
+          />
+        </mat-form-field>
+        <button
+          type="button"
+          class="pill pill-accent"
+          [disabled]="roomCode.length !== 6"
+          (click)="joinSession()"
+        >
+          <mat-icon>group_add</mat-icon>
+          Join
+        </button>
+      </article>
 
       @if (activeSessions().length > 0) {
         <section class="sessions">
@@ -94,6 +80,18 @@ import { BrandHeaderComponent } from '../../shared/components/brand-header.compo
           </ul>
         </section>
       }
+
+      <article class="action-card">
+        <div class="action-header">
+          <span class="action-kicker">Host</span>
+          <h2>Create session</h2>
+          <p>Start a new scoring session and invite your crew.</p>
+        </div>
+        <button type="button" class="pill pill-primary" (click)="createSession()">
+          <mat-icon>add_circle</mat-icon>
+          Create
+        </button>
+      </article>
     </main>
   `,
   styles: `
@@ -158,13 +156,10 @@ import { BrandHeaderComponent } from '../../shared/components/brand-header.compo
       }
     }
 
-    .actions-row {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-      gap: var(--space-lg);
-    }
-
     .action-card {
+      align-self: center;
+      width: 100%;
+      max-width: 520px;
       background: var(--color-surface);
       border: var(--stroke) solid var(--color-border-strong);
       border-radius: var(--radius-card);
@@ -208,6 +203,9 @@ import { BrandHeaderComponent } from '../../shared/components/brand-header.compo
     }
 
     .sessions {
+      align-self: center;
+      width: 100%;
+      max-width: 520px;
       display: flex;
       flex-direction: column;
       gap: var(--space-md);
