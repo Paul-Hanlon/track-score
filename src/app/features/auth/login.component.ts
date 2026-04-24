@@ -62,28 +62,33 @@ import { AuthService } from '../../core/services/auth.service';
   `,
   styles: `
     :host {
-      display: block;
-      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100dvh;
+      padding: var(--space-md);
       background: var(--color-bg);
+      overflow: hidden;
     }
 
     .login-container {
       display: flex;
+      width: 100%;
+      max-height: 100%;
       justify-content: center;
-      align-items: center;
-      min-height: 100vh;
-      padding: var(--space-md);
     }
 
     .hero-card {
       max-width: 420px;
       width: 100%;
+      max-height: 100%;
+      overflow: auto;
       background: var(--color-text);
       color: var(--color-surface);
       border: var(--stroke) solid var(--color-border-strong);
       border-radius: var(--radius-card);
       box-shadow: var(--shadow-hard);
-      padding: var(--space-xl) var(--space-lg);
+      padding: clamp(var(--space-md), 4vmin, var(--space-xl)) var(--space-lg);
     }
 
     .hero-mark {
@@ -115,7 +120,7 @@ import { AuthService } from '../../core/services/auth.service';
     }
 
     .lede {
-      margin: var(--space-sm) 0 var(--space-xl);
+      margin: var(--space-sm) 0 var(--space-lg);
       font-size: 0.95rem;
       color: rgba(255, 255, 255, 0.72);
       line-height: 1.5;
@@ -125,6 +130,38 @@ import { AuthService } from '../../core/services/auth.service';
       display: flex;
       flex-direction: column;
       gap: var(--space-md);
+    }
+
+    // Collapse non-essential chrome on short viewports (landscape phones,
+    // very small screens) so the form still fits without scrolling.
+    @media (max-height: 640px) {
+      .lede {
+        display: none;
+      }
+
+      .hero-mark {
+        margin-bottom: var(--space-xs);
+      }
+
+      .wordmark {
+        font-size: 1.5rem;
+        margin-bottom: var(--space-sm);
+      }
+
+      .actions {
+        gap: var(--space-sm);
+      }
+    }
+
+    @media (max-height: 480px) {
+      .hero-mark,
+      .divider {
+        display: none;
+      }
+
+      .wordmark {
+        font-size: 1.25rem;
+      }
     }
 
     .google-btn {
