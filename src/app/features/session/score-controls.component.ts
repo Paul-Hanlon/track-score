@@ -25,6 +25,10 @@ import { TeamKey } from '../../core/models/session.model';
       justify-content: center;
       margin-top: 16px;
     }
+
+    .controls button {
+      touch-action: manipulation;
+    }
   `,
 })
 export class ScoreControlsComponent {
