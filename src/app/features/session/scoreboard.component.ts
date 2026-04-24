@@ -46,7 +46,11 @@ const COLOR_MAP: Record<string, { bg: string; text: string }> = {
         </div>
       }
 
-      <div class="scoreboard">
+      <div class="scoreboard" [class.three-team]="!!s.teams.team3">
+        @if (s.teams.team3 && roomCode()) {
+          <div class="room-code-pill">{{ roomCode() }}</div>
+        }
+
         <div
           class="team-panel"
           [style.background-color]="getColor(s.teams.team1.color).bg"
@@ -59,12 +63,14 @@ const COLOR_MAP: Record<string, { bg: string; text: string }> = {
           }
         </div>
 
-        <div class="divider">
-          <span class="vs">VS</span>
-          @if (roomCode()) {
-            <div class="room-code-display">{{ roomCode() }}</div>
-          }
-        </div>
+        @if (!s.teams.team3) {
+          <div class="divider">
+            <span class="vs">VS</span>
+            @if (roomCode()) {
+              <div class="room-code-display">{{ roomCode() }}</div>
+            }
+          </div>
+        }
 
         <div
           class="team-panel"
@@ -77,6 +83,20 @@ const COLOR_MAP: Record<string, { bg: string; text: string }> = {
             <app-score-controls team="team2" />
           }
         </div>
+
+        @if (s.teams.team3; as team3) {
+          <div
+            class="team-panel"
+            [style.background-color]="getColor(team3.color).bg"
+            [style.color]="getColor(team3.color).text"
+          >
+            <div class="team-name">{{ team3.name }}</div>
+            <div class="team-score">{{ team3.score }}</div>
+            @if (sessionService.myTeams().includes('team3')) {
+              <app-score-controls team="team3" />
+            }
+          </div>
+        }
       </div>
     }
   `,
@@ -97,6 +117,23 @@ const COLOR_MAP: Record<string, { bg: string; text: string }> = {
       display: flex;
       min-height: calc(100vh - 64px);
       align-items: stretch;
+      position: relative;
+    }
+
+    .room-code-pill {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 4px 14px;
+      border-radius: 999px;
+      background: var(--mat-sys-surface-variant);
+      color: var(--mat-sys-on-surface-variant);
+      font-family: monospace;
+      font-size: 14px;
+      letter-spacing: 3px;
+      z-index: 2;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
     }
 
     .team-panel {

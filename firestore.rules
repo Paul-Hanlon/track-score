@@ -36,38 +36,55 @@ service cloud.firestore {
       let uid = req.auth.uid;
       let data = res.data;
       let newData = req.resource.data;
+      return sharedFieldsUnchanged(data, newData)
+        && (validTeam1Update(uid, data, newData)
+            || validTeam2Update(uid, data, newData)
+            || validTeam3Update(uid, data, newData));
+    }
 
-      let isTeam1SK = data.teams.team1.scoreKeeperUid == uid;
-      let isTeam2SK = data.teams.team2.scoreKeeperUid == uid;
+    function sharedFieldsUnchanged(data, newData) {
+      return newData.hostUid == data.hostUid
+        && newData.status == data.status
+        && newData.participants == data.participants
+        && newData.roomCode == data.roomCode;
+    }
 
-      let team1ScoreDiff = newData.teams.team1.score - data.teams.team1.score;
-      let team2ScoreDiff = newData.teams.team2.score - data.teams.team2.score;
-
-      let validTeam1Update = isTeam1SK
-        && (team1ScoreDiff == 1 || team1ScoreDiff == -1)
+    function validTeam1Update(uid, data, newData) {
+      let diff = newData.teams.team1.score - data.teams.team1.score;
+      return data.teams.team1.scoreKeeperUid == uid
+        && (diff == 1 || diff == -1)
         && newData.teams.team1.score >= 0
         && newData.teams.team2 == data.teams.team2
+        && newData.teams.get('team3', null) == data.teams.get('team3', null)
         && newData.teams.team1.name == data.teams.team1.name
         && newData.teams.team1.color == data.teams.team1.color
-        && newData.teams.team1.scoreKeeperUid == data.teams.team1.scoreKeeperUid
-        && newData.hostUid == data.hostUid
-        && newData.status == data.status
-        && newData.participants == data.participants
-        && newData.roomCode == data.roomCode;
+        && newData.teams.team1.scoreKeeperUid == data.teams.team1.scoreKeeperUid;
+    }
 
-      let validTeam2Update = isTeam2SK
-        && (team2ScoreDiff == 1 || team2ScoreDiff == -1)
+    function validTeam2Update(uid, data, newData) {
+      let diff = newData.teams.team2.score - data.teams.team2.score;
+      return data.teams.team2.scoreKeeperUid == uid
+        && (diff == 1 || diff == -1)
         && newData.teams.team2.score >= 0
         && newData.teams.team1 == data.teams.team1
+        && newData.teams.get('team3', null) == data.teams.get('team3', null)
         && newData.teams.team2.name == data.teams.team2.name
         && newData.teams.team2.color == data.teams.team2.color
-        && newData.teams.team2.scoreKeeperUid == data.teams.team2.scoreKeeperUid
-        && newData.hostUid == data.hostUid
-        && newData.status == data.status
-        && newData.participants == data.participants
-        && newData.roomCode == data.roomCode;
+        && newData.teams.team2.scoreKeeperUid == data.teams.team2.scoreKeeperUid;
+    }
 
-      return validTeam1Update || validTeam2Update;
+    function validTeam3Update(uid, data, newData) {
+      let hasTeam3 = 'team3' in data.teams && 'team3' in newData.teams;
+      let diff = hasTeam3 ? newData.teams.team3.score - data.teams.team3.score : 0;
+      return hasTeam3
+        && data.teams.team3.scoreKeeperUid == uid
+        && (diff == 1 || diff == -1)
+        && newData.teams.team3.score >= 0
+        && newData.teams.team1 == data.teams.team1
+        && newData.teams.team2 == data.teams.team2
+        && newData.teams.team3.name == data.teams.team3.name
+        && newData.teams.team3.color == data.teams.team3.color
+        && newData.teams.team3.scoreKeeperUid == data.teams.team3.scoreKeeperUid;
     }
   }
 }

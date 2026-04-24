@@ -264,6 +264,57 @@ test.describe('Session Flow', () => {
     await guestContext.close();
   });
 
+  test('host can add team 3 and assign a keeper who scores on all three teams', async ({ browser }) => {
+    // Host creates session
+    const hostContext = await browser.newContext();
+    const hostPage = await hostContext.newPage();
+    await signInAnonymously(hostPage, 'Host');
+    await hostPage.getByRole('button', { name: 'Create' }).click();
+    await hostPage.waitForURL('**/lobby');
+    const roomCode = (await hostPage.locator('.room-code').textContent())!.trim();
+
+    // Only two team cards by default
+    await expect(hostPage.locator('.team-card')).toHaveCount(2);
+
+    // Host adds team 3
+    await hostPage.getByRole('button', { name: /Add Team 3/ }).click();
+    await expect(hostPage.locator('.team-card')).toHaveCount(3);
+
+    // Keeper joins
+    const keeperContext = await browser.newContext();
+    const keeperPage = await keeperContext.newPage();
+    await signInAnonymously(keeperPage, 'All Teams Keeper');
+    await keeperPage.getByLabel('Room Code').fill(roomCode);
+    await keeperPage.getByRole('button', { name: 'Join' }).click();
+    await keeperPage.waitForURL('**/session/**');
+
+    // Scoreboard shows 3 team panels
+    await expect(keeperPage.locator('.team-panel')).toHaveCount(3);
+    await expect(keeperPage.locator('.room-code-pill')).toHaveText(roomCode);
+
+    // Host promotes keeper to All teams
+    const keeperRow = hostPage.locator('mat-list-item', { hasText: 'All Teams Keeper' });
+    await expect(keeperRow).toBeVisible();
+    await keeperRow.locator('button[mat-icon-button]').click();
+    await hostPage.getByRole('menuitem', { name: /Score Keeper - All teams/ }).click();
+
+    // Keeper now sees 3 sets of controls
+    await expect(keeperPage.locator('app-score-controls')).toHaveCount(3, { timeout: 5000 });
+
+    // Increment team 3 score
+    const team3Controls = keeperPage.locator('.team-panel').nth(2).locator('app-score-controls');
+    await team3Controls.locator('button', { hasText: 'add' }).click();
+    await team3Controls.locator('button', { hasText: 'add' }).click();
+    await expect(keeperPage.locator('.team-panel').nth(2).locator('.team-score')).toHaveText('2');
+
+    // Decrement once
+    await team3Controls.locator('button', { hasText: 'remove' }).click();
+    await expect(keeperPage.locator('.team-panel').nth(2).locator('.team-score')).toHaveText('1');
+
+    await hostContext.close();
+    await keeperContext.close();
+  });
+
   test('join with invalid room code stays on home page', async ({ page }) => {
     await signInAnonymously(page, 'Lost User');
 

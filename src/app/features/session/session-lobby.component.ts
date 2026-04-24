@@ -12,6 +12,7 @@ import { SessionService } from '../../core/services/session.service';
 import { AuthService } from '../../core/services/auth.service';
 import { AnalyticsService } from '../../core/services/analytics.service';
 import { TeamConfigComponent } from './team-config.component';
+import { TeamKey } from '../../core/models/session.model';
 
 @Component({
   selector: 'app-session-lobby',
@@ -82,7 +83,32 @@ import { TeamConfigComponent } from './team-config.component';
               <app-team-config #team2Config teamKey="team2" [team]="s.teams.team2" />
             </mat-card-content>
           </mat-card>
+
+          @if (s.teams.team3; as team3) {
+            <mat-card class="team-card">
+              <mat-card-header>
+                <mat-card-title>Team 3</mat-card-title>
+                @if (!team3.name && !team3Config.showNameField()) {
+                  <button mat-icon-button (click)="team3Config.showNameField.set(true)">
+                    <mat-icon>edit</mat-icon>
+                  </button>
+                }
+              </mat-card-header>
+              <mat-card-content>
+                <app-team-config #team3Config teamKey="team3" [team]="team3" />
+              </mat-card-content>
+            </mat-card>
+          }
         </div>
+
+        @if (!s.teams.team3 && sessionService.isHost()) {
+          <div class="add-team-row">
+            <button mat-stroked-button (click)="addTeam3()">
+              <mat-icon>group_add</mat-icon>
+              Add Team 3
+            </button>
+          </div>
+        }
 
         <mat-card class="participants-card">
           <mat-card-header>
@@ -105,6 +131,9 @@ import { TeamConfigComponent } from './team-config.component';
                           @if (s.teams.team2.scoreKeeperUid === p.uid) {
                             <span class="color-dot" [style.background]="colorMap[s.teams.team2.color]"></span>
                           }
+                          @if (s.teams.team3 && s.teams.team3.scoreKeeperUid === p.uid) {
+                            <span class="color-dot" [style.background]="colorMap[s.teams.team3.color]"></span>
+                          }
                           Score Keeper
                         </mat-chip>
                       } @else {
@@ -121,6 +150,16 @@ import { TeamConfigComponent } from './team-config.component';
                         <button mat-menu-item (click)="promote(p.uid, 'team2')">
                           <span class="color-dot" [style.background]="colorMap[s.teams.team2.color]"></span>
                           Score Keeper{{ s.teams.team2.name ? ' - ' + s.teams.team2.name : '' }}
+                        </button>
+                        @if (s.teams.team3; as team3) {
+                          <button mat-menu-item (click)="promote(p.uid, 'team3')">
+                            <span class="color-dot" [style.background]="colorMap[team3.color]"></span>
+                            Score Keeper{{ team3.name ? ' - ' + team3.name : '' }}
+                          </button>
+                        }
+                        <button mat-menu-item (click)="promoteAll(p.uid)">
+                          <mat-icon>groups</mat-icon>
+                          Score Keeper - All teams
                         </button>
                         <button mat-menu-item (click)="demote(p.uid)">
                           Viewer
@@ -188,6 +227,11 @@ import { TeamConfigComponent } from './team-config.component';
     .team-card {
       flex: 1;
       min-width: 280px;
+    }
+
+    .add-team-row {
+      display: flex;
+      justify-content: center;
     }
 
     .team-card mat-card-header {
@@ -271,12 +315,20 @@ export class SessionLobbyComponent implements OnInit, OnDestroy {
     this.analyticsService.trackShareLink(roomCode);
   }
 
-  promote(uid: string, team: 'team1' | 'team2'): void {
+  promote(uid: string, team: TeamKey): void {
     this.sessionService.promoteToScoreKeeper(uid, team);
+  }
+
+  promoteAll(uid: string): void {
+    this.sessionService.promoteToScoreKeeperAllTeams(uid);
   }
 
   demote(uid: string): void {
     this.sessionService.demoteToViewer(uid);
+  }
+
+  addTeam3(): void {
+    this.sessionService.addTeam3();
   }
 
   goToScoreboard(): void {

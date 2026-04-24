@@ -18,7 +18,8 @@ export class ScoreService {
 
   async decrementScore(sessionId: string, team: TeamKey): Promise<void> {
     const session = this.sessionService.currentSession();
-    if (session && session.teams[team].score <= 0) return;
+    const currentScore = session?.teams[team]?.score;
+    if (currentScore !== undefined && currentScore <= 0) return;
     const docRef = doc(this.firestore, 'sessions', sessionId);
     await updateDoc(docRef, { [`teams.${team}.score`]: increment(-1) });
     this.analyticsService.trackScoreDecrement(team);

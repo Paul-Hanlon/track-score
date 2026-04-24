@@ -35,8 +35,8 @@ export class ScoreControlsComponent {
 
   scoreIsZero = computed(() => {
     const session = this.sessionService.currentSession();
-    if (!session) return true;
-    return session.teams[this.team()].score <= 0;
+    const score = session?.teams[this.team()]?.score;
+    return score === undefined || score <= 0;
   });
 
   increment(): void {

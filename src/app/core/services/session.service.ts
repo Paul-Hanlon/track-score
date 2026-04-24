@@ -42,6 +42,7 @@ export class SessionService {
     const teams: TeamKey[] = [];
     if (session.teams.team1.scoreKeeperUid === uid) teams.push('team1');
     if (session.teams.team2.scoreKeeperUid === uid) teams.push('team2');
+    if (session.teams.team3?.scoreKeeperUid === uid) teams.push('team3');
     return teams;
   });
 
@@ -149,16 +150,23 @@ export class SessionService {
     this.analyticsService.trackPromoteScoreKeeper(team);
   }
 
-  async promoteToScoreKeeperBoth(uid: string): Promise<void> {
+  async promoteToScoreKeeperAllTeams(uid: string): Promise<void> {
     const id = this.sessionId();
-    if (!id) return;
-    const docRef = doc(this.firestore, 'sessions', id);
-    await updateDoc(docRef, {
+    const session = this.currentSession();
+    if (!id || !session) return;
+
+    const updates: Record<string, unknown> = {
       [`participants.${uid}.role`]: 'scoreKeeper',
       'teams.team1.scoreKeeperUid': uid,
       'teams.team2.scoreKeeperUid': uid,
-    });
-    this.analyticsService.trackPromoteBothTeams();
+    };
+    if (session.teams.team3) {
+      updates['teams.team3.scoreKeeperUid'] = uid;
+    }
+
+    const docRef = doc(this.firestore, 'sessions', id);
+    await updateDoc(docRef, updates);
+    this.analyticsService.trackPromoteAllTeams();
   }
 
   async demoteToViewer(uid: string): Promise<void> {
@@ -176,10 +184,24 @@ export class SessionService {
     if (session.teams.team2.scoreKeeperUid === uid) {
       updates['teams.team2.scoreKeeperUid'] = null;
     }
+    if (session.teams.team3?.scoreKeeperUid === uid) {
+      updates['teams.team3.scoreKeeperUid'] = null;
+    }
 
     const docRef = doc(this.firestore, 'sessions', id);
     await updateDoc(docRef, updates);
     this.analyticsService.trackDemoteToViewer();
+  }
+
+  async addTeam3(): Promise<void> {
+    const id = this.sessionId();
+    const session = this.currentSession();
+    if (!id || !session || session.teams.team3) return;
+    const docRef = doc(this.firestore, 'sessions', id);
+    await updateDoc(docRef, {
+      'teams.team3': { name: '', color: 'black', score: 0, scoreKeeperUid: null },
+    });
+    this.analyticsService.trackAddTeam3();
   }
 
   async closeSession(): Promise<void> {

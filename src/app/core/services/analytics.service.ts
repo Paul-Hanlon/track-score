@@ -45,12 +45,16 @@ export class AnalyticsService {
     logEvent(this.analytics, 'promote_score_keeper', { team });
   }
 
-  trackPromoteBothTeams(): void {
-    logEvent(this.analytics, 'promote_both_teams');
+  trackPromoteAllTeams(): void {
+    logEvent(this.analytics, 'promote_all_teams');
   }
 
   trackDemoteToViewer(): void {
     logEvent(this.analytics, 'demote_to_viewer');
+  }
+
+  trackAddTeam3(): void {
+    logEvent(this.analytics, 'add_team3');
   }
 
   // Scoring
