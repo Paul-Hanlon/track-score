@@ -5,18 +5,18 @@ on:
     branches: [main]
   workflow_dispatch:
 
-# Never run two deploys at once; a newer push waits for the current deploy to finish.
+# Never run two deploys at once; a newer push waits for the current one to finish.
 concurrency:
-  group: firebase-deploy
+  group: firebase-deploy-${{ github.ref }}
   cancel-in-progress: false
 
 permissions:
   contents: read
 
 jobs:
-  deploy:
+  test:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
 
@@ -33,6 +33,50 @@ jobs:
 
       - name: Unit tests
         run: npx ng test --watch=false
+
+      # The Firestore emulator runs on Java.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+
+      # Starts the Auth and Firestore emulators (enforcing firestore.rules), runs the
+      # suite against `ng serve`, then shuts the emulators down.
+      - name: End-to-end tests
+        run: >
+          npx -y firebase-tools@15 emulators:exec
+          --only auth,firestore --project track-score-app
+          "npx playwright test --trace off"
+
+      - name: Upload failure screenshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-results
+          path: test-results/
+          retention-days: 7
+
+  deploy:
+    needs: test
+    # Manual runs on other branches only test; only main deploys.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Use pinned npm
+        run: npm install -g npm@11.6.2
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
 
       - name: Build
         run: npx ng build
