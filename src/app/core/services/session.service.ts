@@ -12,10 +12,13 @@ import {
   onSnapshot,
   Timestamp,
   Unsubscribe,
+  arrayUnion,
+  arrayRemove,
 } from '@angular/fire/firestore';
 import { AuthService } from './auth.service';
 import { AnalyticsService } from './analytics.service';
-import { Session, TeamKey, TeamColor, SavedSession } from '../models/session.model';
+import { Session, TeamKey, TeamColor, SavedSession, SessionType } from '../models/session.model';
+import { SCRIM_TEAMS, createScrim, keeperTeamOf, offTeam } from '../scrim/scrim';
 
 @Injectable({ providedIn: 'root' })
 export class SessionService {
@@ -48,9 +51,32 @@ export class SessionService {
 
   isHost = computed(() => this.myRole() === 'host');
 
+  isScrim = computed(() => !!this.currentSession()?.scrim);
+
+  /** The scrim period currently being played (null outside a scrim). */
+  scrimPeriod = computed(() => {
+    const scrim = this.currentSession()?.scrim;
+    return scrim ? (scrim.periods[scrim.currentPeriod - 1] ?? null) : null;
+  });
+
+  /** The team I keep score for in a scrim, whichever period it is. */
+  myScrimTeam = computed<TeamKey | null>(() => {
+    const scrim = this.currentSession()?.scrim;
+    const uid = this.authService.uid();
+    return scrim && uid ? keeperTeamOf(scrim, uid) : null;
+  });
+
+  /** True while my team is the one sitting out, so my phone should show score controls. */
+  amScrimScoring = computed(() => {
+    const scrim = this.currentSession()?.scrim;
+    const period = this.scrimPeriod();
+    const team = this.myScrimTeam();
+    return !!scrim && scrim.phase === 'live' && !!period && !!team && offTeam(period) === team;
+  });
+
   roomCode = computed(() => this.currentSession()?.roomCode ?? '');
 
-  async createSession(): Promise<string> {
+  async createSession(type: SessionType = 'standard'): Promise<string> {
     const uid = this.authService.uid();
     const displayName = this.authService.displayName();
     if (!uid) throw new Error('Not authenticated');
@@ -64,6 +90,7 @@ export class SessionService {
       hostUid: uid,
       status: 'active',
       createdAt: Timestamp.now(),
+      type,
       teams: {
         team1: { name: '', color: 'blue', score: 0, scoreKeeperUid: null },
         team2: { name: '', color: 'white', score: 0, scoreKeeperUid: null },
@@ -73,9 +100,19 @@ export class SessionService {
       },
     };
 
+    if (type === 'scrim') {
+      // Jerseys change every period, so team colours come from the scrim schedule.
+      session.teams = {
+        team1: { name: '', color: 'white', score: 0, scoreKeeperUid: null },
+        team2: { name: '', color: 'black', score: 0, scoreKeeperUid: null },
+        team3: { name: '', color: 'white', score: 0, scoreKeeperUid: null },
+      };
+      session.scrim = createScrim();
+    }
+
     await setDoc(docRef, session);
     this.saveToHistory(docRef.id, roomCode, 'host');
-    this.analyticsService.trackSessionCreate(roomCode);
+    this.analyticsService.trackSessionCreate(roomCode, type);
     return docRef.id;
   }
 
@@ -169,6 +206,39 @@ export class SessionService {
     this.analyticsService.trackPromoteAllTeams();
   }
 
+  /** Make someone a scrim scorer for their team: they score every period their team is off. */
+  async assignScrimKeeper(uid: string, team: TeamKey): Promise<void> {
+    const id = this.sessionId();
+    if (!id || !this.currentSession()?.scrim) return;
+    const updates: Record<string, unknown> = {
+      [`participants.${uid}.role`]: 'scoreKeeper',
+      [`scrim.keepers.${team}`]: arrayUnion(uid),
+    };
+    for (const other of SCRIM_TEAMS.filter((t) => t !== team)) {
+      updates[`scrim.keepers.${other}`] = arrayRemove(uid);
+    }
+    await updateDoc(doc(this.firestore, 'sessions', id), updates);
+    this.analyticsService.trackPromoteScoreKeeper(team);
+  }
+
+  async setScrimPeriod(n: number): Promise<void> {
+    const id = this.sessionId();
+    const scrim = this.currentSession()?.scrim;
+    if (!id || !scrim || n < 1 || n > scrim.periods.length) return;
+    await updateDoc(doc(this.firestore, 'sessions', id), {
+      'scrim.currentPeriod': n,
+      'scrim.phase': 'live',
+    });
+    this.analyticsService.trackScrimPeriod(n);
+  }
+
+  async finishScrim(): Promise<void> {
+    const id = this.sessionId();
+    if (!id || !this.currentSession()?.scrim) return;
+    await updateDoc(doc(this.firestore, 'sessions', id), { 'scrim.phase': 'finished' });
+    this.analyticsService.trackScrimFinish();
+  }
+
   async demoteToViewer(uid: string): Promise<void> {
     const id = this.sessionId();
     const session = this.currentSession();
@@ -177,6 +247,12 @@ export class SessionService {
     const updates: Record<string, unknown> = {
       [`participants.${uid}.role`]: 'viewer',
     };
+
+    if (session.scrim) {
+      for (const team of SCRIM_TEAMS) {
+        updates[`scrim.keepers.${team}`] = arrayRemove(uid);
+      }
+    }
 
     if (session.teams.team1.scoreKeeperUid === uid) {
       updates['teams.team1.scoreKeeperUid'] = null;

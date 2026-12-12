@@ -8,7 +8,9 @@ import { SessionService } from '../../core/services/session.service';
 import { AuthService } from '../../core/services/auth.service';
 import { AnalyticsService } from '../../core/services/analytics.service';
 import { TeamConfigComponent } from './team-config.component';
+import { ScrimSetupComponent } from './scrim-setup.component';
 import { TeamKey } from '../../core/models/session.model';
+import { SCRIM_TEAMS, keeperTeamOf, scrimTeamName } from '../../core/scrim/scrim';
 import { BrandHeaderComponent } from '../../shared/components/brand-header.component';
 
 @Component({
@@ -20,9 +22,10 @@ import { BrandHeaderComponent } from '../../shared/components/brand-header.compo
     MatSnackBarModule,
     TeamConfigComponent,
     BrandHeaderComponent,
+    ScrimSetupComponent,
   ],
   template: `
-    <app-brand-header tagline="session lobby">
+    <app-brand-header [tagline]="session()?.scrim ? 'scrim lobby' : 'session lobby'">
       <button type="button" class="icon-btn" (click)="closeSession()" aria-label="End session">
         <mat-icon>close</mat-icon>
       </button>
@@ -43,47 +46,51 @@ import { BrandHeaderComponent } from '../../shared/components/brand-header.compo
           </div>
         </section>
 
-        <div class="teams-row">
-          <article class="team-card">
-            <div class="team-card-head">
-              <span class="kicker">Team 1</span>
-              @if (!s.teams.team1.name && !team1Config.showNameField()) {
-                <button type="button" class="icon-btn icon-btn-sm" (click)="team1Config.showNameField.set(true)" aria-label="Name team 1">
-                  <mat-icon>edit</mat-icon>
-                </button>
-              }
-            </div>
-            <app-team-config #team1Config teamKey="team1" [team]="s.teams.team1" />
-          </article>
-
-          <article class="team-card">
-            <div class="team-card-head">
-              <span class="kicker">Team 2</span>
-              @if (!s.teams.team2.name && !team2Config.showNameField()) {
-                <button type="button" class="icon-btn icon-btn-sm" (click)="team2Config.showNameField.set(true)" aria-label="Name team 2">
-                  <mat-icon>edit</mat-icon>
-                </button>
-              }
-            </div>
-            <app-team-config #team2Config teamKey="team2" [team]="s.teams.team2" />
-          </article>
-
-          @if (s.teams.team3; as team3) {
+        @if (s.scrim) {
+          <app-scrim-setup />
+        } @else {
+          <div class="teams-row">
             <article class="team-card">
               <div class="team-card-head">
-                <span class="kicker">Team 3</span>
-                @if (!team3.name && !team3Config.showNameField()) {
-                  <button type="button" class="icon-btn icon-btn-sm" (click)="team3Config.showNameField.set(true)" aria-label="Name team 3">
+                <span class="kicker">Team 1</span>
+                @if (!s.teams.team1.name && !team1Config.showNameField()) {
+                  <button type="button" class="icon-btn icon-btn-sm" (click)="team1Config.showNameField.set(true)" aria-label="Name team 1">
                     <mat-icon>edit</mat-icon>
                   </button>
                 }
               </div>
-              <app-team-config #team3Config teamKey="team3" [team]="team3" />
+              <app-team-config #team1Config teamKey="team1" [team]="s.teams.team1" />
             </article>
-          }
-        </div>
 
-        @if (!s.teams.team3 && sessionService.isHost()) {
+            <article class="team-card">
+              <div class="team-card-head">
+                <span class="kicker">Team 2</span>
+                @if (!s.teams.team2.name && !team2Config.showNameField()) {
+                  <button type="button" class="icon-btn icon-btn-sm" (click)="team2Config.showNameField.set(true)" aria-label="Name team 2">
+                    <mat-icon>edit</mat-icon>
+                  </button>
+                }
+              </div>
+              <app-team-config #team2Config teamKey="team2" [team]="s.teams.team2" />
+            </article>
+
+            @if (s.teams.team3; as team3) {
+              <article class="team-card">
+                <div class="team-card-head">
+                  <span class="kicker">Team 3</span>
+                  @if (!team3.name && !team3Config.showNameField()) {
+                    <button type="button" class="icon-btn icon-btn-sm" (click)="team3Config.showNameField.set(true)" aria-label="Name team 3">
+                      <mat-icon>edit</mat-icon>
+                    </button>
+                  }
+                </div>
+                <app-team-config #team3Config teamKey="team3" [team]="team3" />
+              </article>
+            }
+          </div>
+        }
+
+        @if (!s.scrim && !s.teams.team3 && sessionService.isHost()) {
           <div class="add-team-row">
             <button type="button" class="pill" (click)="addTeam3()">
               <mat-icon>group_add</mat-icon>
@@ -105,7 +112,9 @@ import { BrandHeaderComponent } from '../../shared/components/brand-header.compo
                   @if (p.role === 'host') {
                     <span class="chip chip-ink">Host</span>
                   } @else {
-                    @if (p.role === 'scoreKeeper') {
+                    @if (s.scrim && p.role === 'scoreKeeper') {
+                      <span class="chip chip-keeper">Scorer · {{ scrimKeeperTeamName(p.uid) }}</span>
+                    } @else if (p.role === 'scoreKeeper') {
                       <span class="chip chip-keeper">
                         @if (s.teams.team1.scoreKeeperUid === p.uid) {
                           <span class="color-dot" [style.background]="colorMap[s.teams.team1.color]"></span>
@@ -131,27 +140,37 @@ import { BrandHeaderComponent } from '../../shared/components/brand-header.compo
                       <mat-icon>more_vert</mat-icon>
                     </button>
                     <mat-menu #roleMenu="matMenu">
-                      <button mat-menu-item (click)="promote(p.uid, 'team1')">
-                        <span class="color-dot" [style.background]="colorMap[s.teams.team1.color]"></span>
-                        Score Keeper{{ s.teams.team1.name ? ' - ' + s.teams.team1.name : '' }}
-                      </button>
-                      <button mat-menu-item (click)="promote(p.uid, 'team2')">
-                        <span class="color-dot" [style.background]="colorMap[s.teams.team2.color]"></span>
-                        Score Keeper{{ s.teams.team2.name ? ' - ' + s.teams.team2.name : '' }}
-                      </button>
-                      @if (s.teams.team3; as team3) {
-                        <button mat-menu-item (click)="promote(p.uid, 'team3')">
-                          <span class="color-dot" [style.background]="colorMap[team3.color]"></span>
-                          Score Keeper{{ team3.name ? ' - ' + team3.name : '' }}
+                      @if (s.scrim) {
+                        @for (t of scrimTeams; track t) {
+                          <button mat-menu-item (click)="assignScrim(p.uid, t)">
+                            <mat-icon>edit_note</mat-icon>
+                            Scorer · {{ teamName(t) }}
+                          </button>
+                        }
+                        <button mat-menu-item (click)="demote(p.uid)">Viewer</button>
+                      } @else {
+                        <button mat-menu-item (click)="promote(p.uid, 'team1')">
+                          <span class="color-dot" [style.background]="colorMap[s.teams.team1.color]"></span>
+                          Score Keeper{{ s.teams.team1.name ? ' - ' + s.teams.team1.name : '' }}
+                        </button>
+                        <button mat-menu-item (click)="promote(p.uid, 'team2')">
+                          <span class="color-dot" [style.background]="colorMap[s.teams.team2.color]"></span>
+                          Score Keeper{{ s.teams.team2.name ? ' - ' + s.teams.team2.name : '' }}
+                        </button>
+                        @if (s.teams.team3; as team3) {
+                          <button mat-menu-item (click)="promote(p.uid, 'team3')">
+                            <span class="color-dot" [style.background]="colorMap[team3.color]"></span>
+                            Score Keeper{{ team3.name ? ' - ' + team3.name : '' }}
+                          </button>
+                        }
+                        <button mat-menu-item (click)="promoteAll(p.uid)">
+                          <mat-icon>groups</mat-icon>
+                          Score Keeper - All teams
+                        </button>
+                        <button mat-menu-item (click)="demote(p.uid)">
+                          Viewer
                         </button>
                       }
-                      <button mat-menu-item (click)="promoteAll(p.uid)">
-                        <mat-icon>groups</mat-icon>
-                        Score Keeper - All teams
-                      </button>
-                      <button mat-menu-item (click)="demote(p.uid)">
-                        Viewer
-                      </button>
                     </mat-menu>
                   }
                 </span>
@@ -386,6 +405,8 @@ export class SessionLobbyComponent implements OnInit, OnDestroy {
     white: '#fafafa',
   };
 
+  scrimTeams = SCRIM_TEAMS;
+
   participantList = computed(() => {
     const session = this.session();
     if (!session) return [];
@@ -431,6 +452,21 @@ export class SessionLobbyComponent implements OnInit, OnDestroy {
 
   demote(uid: string): void {
     this.sessionService.demoteToViewer(uid);
+  }
+
+  assignScrim(uid: string, team: TeamKey): void {
+    this.sessionService.assignScrimKeeper(uid, team);
+  }
+
+  teamName(team: TeamKey): string {
+    const s = this.session();
+    return s ? scrimTeamName(s, team) : '';
+  }
+
+  scrimKeeperTeamName(uid: string): string {
+    const scrim = this.session()?.scrim;
+    const team = scrim ? keeperTeamOf(scrim, uid) : null;
+    return team ? this.teamName(team) : '';
   }
 
   addTeam3(): void {

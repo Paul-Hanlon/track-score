@@ -3,6 +3,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { ScoreService } from '../../core/services/score.service';
 import { SessionService } from '../../core/services/session.service';
 import { TeamKey } from '../../core/models/session.model';
+import { periodScore } from '../../core/scrim/scrim';
 
 @Component({
   selector: 'app-score-controls',
@@ -81,20 +82,32 @@ export class ScoreControlsComponent {
   private sessionService = inject(SessionService);
 
   team = input.required<TeamKey>();
+  /** Set for scrims: the period whose isolated score these buttons change. */
+  period = input<number | null>(null);
 
   scoreIsZero = computed(() => {
     const session = this.sessionService.currentSession();
-    const score = session?.teams[this.team()]?.score;
+    const period = this.period();
+    const score =
+      period !== null && session?.scrim
+        ? periodScore(session.scrim, period, this.team())
+        : session?.teams[this.team()]?.score;
     return score === undefined || score <= 0;
   });
 
   increment(): void {
     const id = this.sessionService.sessionId();
-    if (id) this.scoreService.incrementScore(id, this.team());
+    if (!id) return;
+    const period = this.period();
+    if (period !== null) this.scoreService.adjustScrimScore(id, period, this.team(), 1);
+    else this.scoreService.incrementScore(id, this.team());
   }
 
   decrement(): void {
     const id = this.sessionService.sessionId();
-    if (id) this.scoreService.decrementScore(id, this.team());
+    if (!id) return;
+    const period = this.period();
+    if (period !== null) this.scoreService.adjustScrimScore(id, period, this.team(), -1);
+    else this.scoreService.decrementScore(id, this.team());
   }
 }

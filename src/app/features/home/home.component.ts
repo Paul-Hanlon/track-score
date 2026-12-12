@@ -92,6 +92,21 @@ import { BrandHeaderComponent } from '../../shared/components/brand-header.compo
           Create
         </button>
       </article>
+
+      <article class="action-card">
+        <div class="action-header">
+          <span class="action-kicker">Scrim</span>
+          <h2>3-team scrim</h2>
+          <p>
+            Six periods, every team plays four and meets each other team twice. The team that's off
+            keeps score from their own phones.
+          </p>
+        </div>
+        <button type="button" class="pill pill-ink" (click)="createScrim()">
+          <mat-icon>sports</mat-icon>
+          Set up scrim
+        </button>
+      </article>
     </main>
   `,
   styles: `
@@ -301,6 +316,11 @@ export class HomeComponent implements OnInit {
 
   async createSession(): Promise<void> {
     const sessionId = await this.sessionService.createSession();
+    this.router.navigate(['/session', sessionId, 'lobby']);
+  }
+
+  async createScrim(): Promise<void> {
+    const sessionId = await this.sessionService.createSession('scrim');
     this.router.navigate(['/session', sessionId, 'lobby']);
   }
 

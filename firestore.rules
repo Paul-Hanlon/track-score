@@ -17,6 +17,9 @@ service cloud.firestore {
 
       allow update: if request.auth != null
         && isScoreKeeperUpdate(request, resource);
+
+      allow update: if request.auth != null
+        && isScrimKeeperUpdate(request, resource);
     }
 
     function isJoinUpdate(req, res) {
@@ -28,6 +31,7 @@ service cloud.firestore {
         && newData.hostUid == data.hostUid
         && newData.status == data.status
         && newData.teams == data.teams
+        && newData.get('scrim', null) == data.get('scrim', null)
         && newData.participants[uid].role == "viewer"
         && !(uid in data.participants);
     }
@@ -46,7 +50,47 @@ service cloud.firestore {
       return newData.hostUid == data.hostUid
         && newData.status == data.status
         && newData.participants == data.participants
-        && newData.roomCode == data.roomCode;
+        && newData.roomCode == data.roomCode
+        && newData.get('scrim', null) == data.get('scrim', null);
+    }
+
+    // Scrim: a keeper may score only while their own team is the one sitting
+    // out, only the two playing teams, only the current period, one point at a time.
+    function isScrimKeeperUpdate(req, res) {
+      let uid = req.auth.uid;
+      let data = res.data;
+      let newData = req.resource.data;
+      let scrim = data.get('scrim', null);
+      let p = scrim == null ? '' : 'p' + string(scrim.currentPeriod);
+      return scrim != null
+        && scrim.phase == 'live'
+        && newData.diff(data).affectedKeys().hasOnly(['scrim'])
+        && newData.scrim.diff(scrim).affectedKeys().hasOnly(['scores'])
+        && newData.scrim.scores.diff(scrim.scores).affectedKeys().hasOnly([p])
+        && keeperIsOff(uid, scrim.keepers, scrim.scores[p])
+        && validScrimScoreChange(scrim.scores[p], newData.scrim.scores[p]);
+    }
+
+    // The off team is the one with no score entry in the period.
+    function keeperIsOff(uid, keepers, scores) {
+      return (uid in keepers.team1 && !('team1' in scores))
+        || (uid in keepers.team2 && !('team2' in scores))
+        || (uid in keepers.team3 && !('team3' in scores));
+    }
+
+    function validScrimScoreChange(oldS, newS) {
+      let changed = newS.diff(oldS).affectedKeys();
+      return changed.size() == 1
+        && newS.keys().hasOnly(oldS.keys())
+        && oldS.keys().hasOnly(newS.keys())
+        && scrimDeltaOk('team1', changed, oldS, newS)
+        && scrimDeltaOk('team2', changed, oldS, newS)
+        && scrimDeltaOk('team3', changed, oldS, newS);
+    }
+
+    function scrimDeltaOk(t, changed, oldS, newS) {
+      return !changed.hasAny([t])
+        || ((newS[t] - oldS[t] == 1 || newS[t] - oldS[t] == -1) && newS[t] >= 0);
     }
 
     function validTeam1Update(uid, data, newData) {

@@ -1,0 +1,366 @@
+import { Component, computed, inject } from '@angular/core';
+import { MatIconModule } from '@angular/material/icon';
+import { SessionService } from '../../core/services/session.service';
+import { TeamKey } from '../../core/models/session.model';
+import {
+  jerseyOf,
+  offTeam,
+  periodScore,
+  scoringPeriodsFor,
+  scrimTeamName,
+} from '../../core/scrim/scrim';
+import { ScoreControlsComponent } from './score-controls.component';
+import { ScrimResultsComponent } from './scrim-results.component';
+
+@Component({
+  selector: 'app-scrim-board',
+  imports: [MatIconModule, ScoreControlsComponent, ScrimResultsComponent],
+  template: `
+    @if (session(); as s) {
+      @if (s.scrim; as scrim) {
+        @if (scrim.phase === 'finished') {
+          <app-scrim-results />
+        } @else {
+          @let period = scrim.periods[scrim.currentPeriod - 1];
+          @let n = scrim.currentPeriod;
+
+          <div class="period-bar">
+            <div class="period-count" data-testid="scrim-period">
+              <span class="period-label">Period</span>
+              <strong>{{ n }}</strong>
+              <span class="period-of">/ {{ scrim.periods.length }}</span>
+            </div>
+            <div class="period-off">
+              <mat-icon>edit_note</mat-icon>
+              <span>{{ name(offTeam(period)) }} scoring</span>
+            </div>
+            <div class="room-code-tag">{{ s.roomCode }}</div>
+          </div>
+
+          @if (myTeam(); as team) {
+            @if (sessionService.amScrimScoring()) {
+              <div class="duty duty-on" data-testid="scrim-duty">
+                <mat-icon>sports</mat-icon>
+                You're scoring period {{ n }}
+              </div>
+            } @else {
+              <div class="duty" data-testid="scrim-duty">
+                <mat-icon>schedule</mat-icon>
+                @if (nextDuty(); as next) {
+                  {{ name(team) }} playing · you score period {{ next }}
+                } @else {
+                  {{ name(team) }} playing · scoring duty done
+                }
+              </div>
+            }
+          }
+
+          <div class="scrim-board">
+            @for (team of period.teams; track team; let first = $first) {
+              <div class="team-panel" [class.jersey-black]="jersey(period, team) === 'black'">
+                <span class="jersey-tag">{{ jersey(period, team) }}</span>
+                <div class="team-name">{{ name(team) }}</div>
+                <div class="team-score">{{ score(n, team) }}</div>
+                @if (sessionService.amScrimScoring()) {
+                  <app-score-controls [team]="team" [period]="n" />
+                }
+              </div>
+              @if (first) {
+                <div class="divider"><span class="vs">VS</span></div>
+              }
+            }
+          </div>
+
+          @if (sessionService.isHost()) {
+            <div class="host-bar">
+              <button
+                type="button"
+                class="pill"
+                [disabled]="n <= 1"
+                (click)="goTo(n - 1)"
+                aria-label="Previous period"
+              >
+                <mat-icon>chevron_left</mat-icon>
+              </button>
+              @if (n < scrim.periods.length) {
+                @let next = scrim.periods[n];
+                <button type="button" class="pill pill-primary grow" (click)="goTo(n + 1)">
+                  <span class="next-text">
+                    <span>Next: period {{ n + 1 }}</span>
+                    <span class="next-matchup"
+                      >{{ name(next.teams[0]) }} v {{ name(next.teams[1]) }}</span
+                    >
+                  </span>
+                  <mat-icon>chevron_right</mat-icon>
+                </button>
+              } @else {
+                <button type="button" class="pill pill-accent grow" (click)="finish()">
+                  <mat-icon>emoji_events</mat-icon>
+                  Finish scrim &amp; show results
+                </button>
+              }
+            </div>
+          }
+        }
+      }
+    }
+  `,
+  styles: `
+    :host {
+      flex: 1 1 0;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .period-bar {
+      display: flex;
+      align-items: center;
+      gap: var(--space-md);
+      padding: 8px var(--space-md);
+      background: var(--color-text);
+      color: var(--color-surface);
+      border-top: var(--stroke) solid var(--color-border-strong);
+    }
+
+    .period-count {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      font-family: var(--font-mono);
+
+      .period-label {
+        font-size: 0.6875rem;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+        color: var(--color-accent);
+      }
+
+      strong {
+        font-size: 1.75rem;
+        line-height: 1;
+        color: var(--color-accent);
+      }
+
+      .period-of {
+        font-size: 0.875rem;
+        opacity: 0.7;
+      }
+    }
+
+    .period-off {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-family: var(--font-display);
+      font-size: 0.8125rem;
+      font-weight: 600;
+      opacity: 0.85;
+
+      span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      mat-icon {
+        font-size: 18px;
+        width: 18px;
+        height: 18px;
+      }
+    }
+
+    .room-code-tag {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.2em;
+      color: var(--color-accent);
+    }
+
+    .duty {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 8px var(--space-md);
+      background: var(--color-surface-alt);
+      border-top: var(--stroke) solid var(--color-border-strong);
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 0.875rem;
+      text-align: center;
+    }
+
+    .duty-on {
+      background: var(--color-accent);
+      color: var(--color-accent-ink);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .scrim-board {
+      flex: 1 1 0;
+      min-height: 0;
+      display: flex;
+      align-items: stretch;
+      border-top: var(--stroke) solid var(--color-border-strong);
+      overflow: hidden;
+    }
+
+    .team-panel {
+      flex: 1 1 0;
+      min-width: 0;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: clamp(8px, 2vmin, 24px);
+      gap: clamp(6px, 2vmin, 16px);
+      background: #fafafa;
+      color: #212121;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .team-panel.jersey-black {
+      background: #212121;
+      color: #ffffff;
+    }
+
+    .jersey-tag {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      padding: 2px 10px;
+      border-radius: 999px;
+      border: 1.5px solid currentColor;
+      font-family: var(--font-mono);
+      font-size: 0.6875rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      opacity: 0.75;
+    }
+
+    .team-name {
+      font-family: var(--font-display);
+      font-size: clamp(0.875rem, 3vmin, 1.5rem);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.15em;
+      text-align: center;
+    }
+
+    .team-score {
+      font-family: var(--font-mono);
+      font-size: clamp(2.5rem, 14vmin, 8rem);
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: -0.04em;
+    }
+
+    .divider {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 var(--space-md);
+      background: var(--color-text);
+      color: var(--color-accent);
+      border-left: var(--stroke) solid var(--color-border-strong);
+      border-right: var(--stroke) solid var(--color-border-strong);
+    }
+
+    .vs {
+      font-family: var(--font-display);
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: 0.2em;
+    }
+
+    .host-bar {
+      display: flex;
+      gap: var(--space-sm);
+      padding: var(--space-sm) var(--space-md) calc(var(--space-sm) + env(safe-area-inset-bottom));
+      background: var(--color-surface);
+      border-top: var(--stroke) solid var(--color-border-strong);
+
+      .grow {
+        flex: 1;
+        min-width: 0;
+      }
+    }
+
+    .next-text {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-width: 0;
+      line-height: 1.2;
+    }
+
+    .next-matchup {
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-family: var(--font-mono);
+      font-size: 0.6875rem;
+      font-weight: 500;
+      text-transform: none;
+      letter-spacing: 0.02em;
+      opacity: 0.9;
+    }
+
+    @media (orientation: portrait) {
+      .scrim-board {
+        flex-direction: column;
+      }
+
+      .divider {
+        padding: 4px;
+        border-left: none;
+        border-right: none;
+        border-top: var(--stroke) solid var(--color-border-strong);
+        border-bottom: var(--stroke) solid var(--color-border-strong);
+      }
+    }
+  `,
+})
+export class ScrimBoardComponent {
+  sessionService = inject(SessionService);
+  session = this.sessionService.currentSession;
+  myTeam = this.sessionService.myScrimTeam;
+
+  offTeam = offTeam;
+  jersey = jerseyOf;
+
+  /** The next period (from now) in which my team sits out and I keep score. */
+  nextDuty = computed(() => {
+    const scrim = this.session()?.scrim;
+    const team = this.myTeam();
+    if (!scrim || !team) return null;
+    return scoringPeriodsFor(scrim, team).find((p) => p > scrim.currentPeriod) ?? null;
+  });
+
+  name(team: TeamKey): string {
+    const s = this.session();
+    return s ? scrimTeamName(s, team) : '';
+  }
+
+  score(n: number, team: TeamKey): number {
+    const scrim = this.session()?.scrim;
+    return scrim ? periodScore(scrim, n, team) : 0;
+  }
+
+  goTo(n: number): void {
+    this.sessionService.setScrimPeriod(n);
+  }
+
+  finish(): void {
+    this.sessionService.finishScrim();
+  }
+}

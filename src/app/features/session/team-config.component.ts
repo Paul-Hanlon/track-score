@@ -24,23 +24,25 @@ import { Team, TeamKey, TeamColor } from '../../core/models/session.model';
         </mat-form-field>
       }
 
-      <div class="color-picker">
-        <label>Team Colour</label>
-        <mat-button-toggle-group
-          [value]="team().color"
-          (change)="onColorChange($event.value)"
-        >
-          <mat-button-toggle value="blue">
-            <span class="color-dot" style="background: #1565c0"></span> Blue
-          </mat-button-toggle>
-          <mat-button-toggle value="black">
-            <span class="color-dot" style="background: #212121"></span> Black
-          </mat-button-toggle>
-          <mat-button-toggle value="white">
-            <span class="color-dot" style="background: #fafafa"></span> White
-          </mat-button-toggle>
-        </mat-button-toggle-group>
-      </div>
+      @if (showColor()) {
+        <div class="color-picker">
+          <label>Team Colour</label>
+          <mat-button-toggle-group
+            [value]="team().color"
+            (change)="onColorChange($event.value)"
+          >
+            <mat-button-toggle value="blue">
+              <span class="color-dot" style="background: #1565c0"></span> Blue
+            </mat-button-toggle>
+            <mat-button-toggle value="black">
+              <span class="color-dot" style="background: #212121"></span> Black
+            </mat-button-toggle>
+            <mat-button-toggle value="white">
+              <span class="color-dot" style="background: #fafafa"></span> White
+            </mat-button-toggle>
+          </mat-button-toggle-group>
+        </div>
+      }
     </div>
   `,
   styles: `
@@ -77,6 +79,8 @@ export class TeamConfigComponent {
 
   teamKey = input.required<TeamKey>();
   team = input.required<Team>();
+  /** Scrims hide this: jerseys come from the period schedule. */
+  showColor = input(true);
   showNameField = signal(false);
 
   onNameChange(event: Event): void {

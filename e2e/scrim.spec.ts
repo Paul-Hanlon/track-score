@@ -1,0 +1,218 @@
+import { test, expect, Page, Browser } from '@playwright/test';
+import { clearEmulators, signInAnonymously } from './helpers';
+
+test.beforeEach(async () => {
+  await clearEmulators();
+});
+
+async function joinAs(browser: Browser, name: string, roomCode: string): Promise<Page> {
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  await signInAnonymously(page, name);
+  await page.getByLabel('Room Code').fill(roomCode);
+  await page.getByRole('button', { name: 'Join' }).click();
+  await page.waitForURL('**/session/**');
+  return page;
+}
+
+async function assignScorer(host: Page, who: string, team: string): Promise<void> {
+  const row = host.locator('mat-list-item', { hasText: who });
+  await expect(row).toBeVisible();
+  await row.locator('button[mat-icon-button]').click();
+  await host.getByRole('menuitem', { name: `Scorer · ${team}` }).click();
+  await expect(row.locator('.chip-keeper')).toHaveText(`Scorer · ${team}`);
+}
+
+/** Tap + on the given panel (0 = first-listed team, 1 = second) `times` times. */
+async function score(page: Page, panel: number, times: number): Promise<void> {
+  const add = page
+    .locator('.team-panel')
+    .nth(panel)
+    .locator('app-score-controls button', { hasText: 'add' });
+  const scoreEl = page.locator('.team-panel').nth(panel).locator('.team-score');
+  const start = Number(await scoreEl.textContent());
+  for (let i = 0; i < times; i++) {
+    await add.click();
+    await expect(scoreEl).toHaveText(String(start + i + 1));
+  }
+}
+
+async function expectPeriod(page: Page, n: number): Promise<void> {
+  await expect(page.getByTestId('scrim-period')).toContainText(`${n}`, { timeout: 5000 });
+  await expect(page.getByTestId('scrim-period').locator('strong')).toHaveText(String(n));
+}
+
+test.describe('Scrim', () => {
+  test('three teams, six periods: off team scores, host advances, results at the end', async ({
+    browser,
+  }) => {
+    test.setTimeout(120_000);
+
+    // --- Host sets up a scrim ---
+    const hostCtx = await browser.newContext();
+    const host = await hostCtx.newPage();
+    await signInAnonymously(host, 'Coach');
+    await host.getByRole('button', { name: 'Set up scrim' }).click();
+    await host.waitForURL('**/lobby');
+    const roomCode = (await host.locator('.room-code').textContent())!.trim();
+
+    await expect(host.getByTestId('scrim-team-card')).toHaveCount(3);
+    await expect(host.getByTestId('scrim-schedule').locator('li')).toHaveCount(6);
+    // No standard-session controls
+    await expect(host.getByRole('button', { name: /Add Team 3/ })).toHaveCount(0);
+    await expect(host.getByText('Team Colour')).toHaveCount(0);
+
+    // Name team A so we can see names flow through
+    await host.getByRole('button', { name: 'Name team A' }).click();
+    await host.getByTestId('scrim-team-card').first().getByLabel('Team Name').fill('Rockets');
+    await host.getByTestId('scrim-team-card').first().getByLabel('Team Name').blur();
+    await expect(host.getByTestId('scrim-schedule').locator('li').first()).toContainText('Rockets');
+
+    // --- One scorer from each team joins and is assigned at the start ---
+    const scorerA = await joinAs(browser, 'Ann', roomCode);
+    const scorerB = await joinAs(browser, 'Ben', roomCode);
+    const scorerC = await joinAs(browser, 'Cat', roomCode);
+    await assignScorer(host, 'Ann', 'Rockets');
+    await assignScorer(host, 'Ben', 'Team B');
+    await assignScorer(host, 'Cat', 'Team C');
+    await expect(host.getByTestId('scrim-team-card').nth(2).locator('.chip-keeper')).toContainText(
+      'Cat',
+    );
+
+    // --- Period 1: A v B, C is off and scoring ---
+    await expectPeriod(scorerC, 1);
+    await expect(scorerC.locator('app-score-controls')).toHaveCount(2);
+    await expect(scorerC.getByTestId('scrim-duty')).toContainText("You're scoring period 1");
+    await expect(scorerA.locator('app-score-controls')).toHaveCount(0);
+    await expect(scorerA.getByTestId('scrim-duty')).toContainText('you score period 2');
+    await expect(scorerB.locator('app-score-controls')).toHaveCount(0);
+    await expect(scorerC.locator('.team-panel').first()).toContainText('Rockets');
+    await expect(scorerC.locator('.team-panel').first().locator('.jersey-tag')).toHaveText('white');
+    await expect(scorerC.locator('.team-panel').last().locator('.jersey-tag')).toHaveText('black');
+
+    await score(scorerC, 0, 3); // A 3
+    await score(scorerC, 1, 1); // B 1
+    // Everyone sees the live period score
+    await expect(scorerA.locator('.team-panel').first().locator('.team-score')).toHaveText('3');
+
+    // --- Host moves to period 2 ---
+    await host.getByRole('button', { name: 'Go to Scoreboard' }).click();
+    await host.waitForURL(/\/session\/[^/]+$/);
+    await expectPeriod(host, 1);
+    await expect(host.getByRole('button', { name: 'Previous period' })).toBeDisabled();
+    await host.getByRole('button', { name: /Next: period 2/ }).click();
+
+    // Period 2: B v C, A scoring. Scores are isolated: fresh 0-0.
+    await expectPeriod(scorerA, 2);
+    await expect(scorerA.locator('app-score-controls')).toHaveCount(2);
+    await expect(scorerC.locator('app-score-controls')).toHaveCount(0);
+    await expect(scorerC.getByTestId('scrim-duty')).toContainText('you score period 4');
+    await expect(scorerA.locator('.team-score').first()).toHaveText('0');
+    await expect(scorerA.locator('.team-score').last()).toHaveText('0');
+    await score(scorerA, 0, 2); // B 2
+    await score(scorerA, 1, 4); // C 4
+
+    // Host can step back to fix something and the earlier period's score is intact
+    await host.getByRole('button', { name: 'Previous period' }).click();
+    await expectPeriod(scorerC, 1);
+    await expect(scorerC.locator('.team-score').first()).toHaveText('3');
+    await expect(scorerC.locator('.team-score').last()).toHaveText('1');
+    await host.getByRole('button', { name: /Next: period 2/ }).click();
+    await expectPeriod(host, 2);
+
+    // Period 3: C v A, B scoring
+    await host.getByRole('button', { name: /Next: period 3/ }).click();
+    await expectPeriod(scorerB, 3);
+    await score(scorerB, 0, 5); // C 5
+    await score(scorerB, 1, 2); // A 2
+
+    // Period 4: A v B, C scoring
+    await host.getByRole('button', { name: /Next: period 4/ }).click();
+    await expectPeriod(scorerC, 4);
+    await expect(scorerC.locator('.team-panel').first().locator('.jersey-tag')).toHaveText('black');
+    await score(scorerC, 0, 1); // A 1
+    await score(scorerC, 1, 1); // B 1
+
+    // Period 5: B v C, A scoring
+    await host.getByRole('button', { name: /Next: period 5/ }).click();
+    await expectPeriod(scorerA, 5);
+    await score(scorerA, 0, 3); // B 3
+    await score(scorerA, 1, 1); // C 1
+    // Decrement works too
+    await scorerA
+      .locator('.team-panel')
+      .last()
+      .locator('app-score-controls button', { hasText: 'remove' })
+      .click();
+    await expect(scorerA.locator('.team-panel').last().locator('.team-score')).toHaveText('0');
+
+    // Period 6: C v A, B scoring
+    await host.getByRole('button', { name: /Next: period 6/ }).click();
+    await expectPeriod(scorerB, 6);
+    await expect(scorerB.getByTestId('scrim-duty')).toContainText("You're scoring period 6");
+    await score(scorerB, 0, 2); // C 2
+    await score(scorerB, 1, 2); // A 2
+
+    // --- Finish: totals, head-to-head, podium ---
+    // A: 3+2+1+2 = 8 | B: 1+2+1+3 = 7 | C: 4+5+0+2 = 11
+    await host.getByRole('button', { name: /Finish scrim/ }).click();
+    for (const page of [host, scorerA, scorerB, scorerC]) {
+      await expect(page.getByRole('heading', { name: 'Scrim results' })).toBeVisible({
+        timeout: 5000,
+      });
+      await expect(page.locator('app-score-controls')).toHaveCount(0);
+    }
+
+    const rows = scorerA.getByTestId('standings').locator('tbody tr');
+    await expect(rows).toHaveCount(3);
+    await expect(rows.nth(0)).toContainText('1st');
+    await expect(rows.nth(0)).toContainText('Team C');
+    await expect(rows.nth(0).locator('td').nth(2)).toHaveText('11');
+    await expect(rows.nth(1)).toContainText('Rockets');
+    await expect(rows.nth(1).locator('td').nth(2)).toHaveText('8');
+    await expect(rows.nth(2)).toContainText('Team B');
+    await expect(rows.nth(2).locator('td').nth(2)).toHaveText('7');
+
+    // Podium shows 2nd, 1st, 3rd
+    const steps = scorerA.getByTestId('podium-step');
+    await expect(steps.nth(1)).toContainText('Team C');
+    await expect(steps.nth(1)).toContainText('1st');
+
+    // Head to head: Rockets v Team B = (3+1) – (1+1) = 4 – 2
+    const h2h = scorerA.getByTestId('head-to-head');
+    await expect(h2h.nth(0)).toContainText('Rockets');
+    await expect(h2h.nth(0)).toContainText('4 – 2');
+    await expect(h2h.nth(0)).toContainText('P1: 3–1');
+    await expect(h2h.nth(0)).toContainText('P4: 1–1');
+
+    // Host can reopen the last period
+    await host.getByRole('button', { name: /Back to period 6/ }).click();
+    await expectPeriod(scorerB, 6);
+    await expect(scorerB.locator('app-score-controls')).toHaveCount(2);
+
+    await hostCtx.close();
+  });
+
+  test('removing a scorer takes their controls away', async ({ browser }) => {
+    const hostCtx = await browser.newContext();
+    const host = await hostCtx.newPage();
+    await signInAnonymously(host, 'Coach');
+    await host.getByRole('button', { name: 'Set up scrim' }).click();
+    await host.waitForURL('**/lobby');
+    const roomCode = (await host.locator('.room-code').textContent())!.trim();
+
+    const scorerC = await joinAs(browser, 'Cat', roomCode);
+    await assignScorer(host, 'Cat', 'Team C');
+    await expect(scorerC.locator('app-score-controls')).toHaveCount(2, { timeout: 5000 });
+
+    await host
+      .getByTestId('scrim-team-card')
+      .nth(2)
+      .getByRole('button', { name: 'Remove scorer' })
+      .click();
+    await expect(scorerC.locator('app-score-controls')).toHaveCount(0, { timeout: 5000 });
+    await expect(scorerC.getByTestId('scrim-duty')).toHaveCount(0);
+
+    await hostCtx.close();
+  });
+});

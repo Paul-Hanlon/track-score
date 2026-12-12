@@ -4,6 +4,8 @@ export type TeamColor = 'blue' | 'black' | 'white';
 export type Role = 'host' | 'scoreKeeper' | 'viewer';
 export type SessionStatus = 'active' | 'closed';
 export type TeamKey = 'team1' | 'team2' | 'team3';
+export type SessionType = 'standard' | 'scrim';
+export type ScrimPhase = 'live' | 'finished';
 
 export interface Team {
   name: string;
@@ -29,6 +31,28 @@ export interface Session {
     team3?: Team;
   };
   participants: Record<string, Participant>;
+  /** Absent on sessions created before room types existed (treated as standard). */
+  type?: SessionType;
+  scrim?: Scrim;
+}
+
+/** One period of a scrim: two teams play, the third is off and keeps score. */
+export interface ScrimPeriod {
+  /** The two playing teams, in the order they are announced (left/top first). */
+  teams: [TeamKey, TeamKey];
+  /** Which of the two playing teams wears white; the other wears black. */
+  white: TeamKey;
+}
+
+export interface Scrim {
+  /** 1-based index into `periods`. */
+  currentPeriod: number;
+  phase: ScrimPhase;
+  periods: ScrimPeriod[];
+  /** Scores isolated per period, keyed `p1`..`pN`; only the two playing teams have entries. */
+  scores: Record<string, Partial<Record<TeamKey, number>>>;
+  /** Participants who keep score whenever their team is the one that is off. */
+  keepers: Record<TeamKey, string[]>;
 }
 
 export interface SavedSession {

@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { Analytics, logEvent, setUserId } from '@angular/fire/analytics';
-import { TeamKey, TeamColor, Role } from '../models/session.model';
+import { TeamKey, TeamColor, Role, SessionType } from '../models/session.model';
 
 @Injectable({ providedIn: 'root' })
 export class AnalyticsService {
@@ -16,8 +16,17 @@ export class AnalyticsService {
   }
 
   // Session
-  trackSessionCreate(roomCode: string): void {
-    logEvent(this.analytics, 'session_create', { room_code: roomCode });
+  trackSessionCreate(roomCode: string, type: SessionType = 'standard'): void {
+    logEvent(this.analytics, 'session_create', { room_code: roomCode, session_type: type });
+  }
+
+  // Scrim
+  trackScrimPeriod(period: number): void {
+    logEvent(this.analytics, 'scrim_period', { period });
+  }
+
+  trackScrimFinish(): void {
+    logEvent(this.analytics, 'scrim_finish');
   }
 
   trackSessionJoin(roomCode: string): void {

@@ -4,6 +4,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { SessionService } from '../../core/services/session.service';
 import { ScoreControlsComponent } from './score-controls.component';
 import { BrandHeaderComponent } from '../../shared/components/brand-header.component';
+import { ScrimBoardComponent } from './scrim-board.component';
 
 const COLOR_MAP: Record<string, { bg: string; text: string }> = {
   blue: { bg: '#1565c0', text: '#ffffff' },
@@ -13,9 +14,9 @@ const COLOR_MAP: Record<string, { bg: string; text: string }> = {
 
 @Component({
   selector: 'app-scoreboard',
-  imports: [MatIconModule, ScoreControlsComponent, BrandHeaderComponent],
+  imports: [MatIconModule, ScoreControlsComponent, BrandHeaderComponent, ScrimBoardComponent],
   template: `
-    <app-brand-header tagline="live scoreboard">
+    <app-brand-header [tagline]="sessionService.isScrim() ? 'scrim' : 'live scoreboard'">
       @if (sessionService.isHost()) {
         <button type="button" class="icon-btn" (click)="goToLobby()" aria-label="Lobby settings">
           <mat-icon>settings</mat-icon>
@@ -35,58 +36,62 @@ const COLOR_MAP: Record<string, { bg: string; text: string }> = {
         </div>
       }
 
-      <div class="scoreboard" [class.three-team]="!!s.teams.team3">
-        @if (s.teams.team3 && roomCode()) {
-          <div class="room-code-pill">{{ roomCode() }}</div>
-        }
-
-        <div
-          class="team-panel"
-          [style.background-color]="getColor(s.teams.team1.color).bg"
-          [style.color]="getColor(s.teams.team1.color).text"
-        >
-          <div class="team-name">{{ s.teams.team1.name || 'Team 1' }}</div>
-          <div class="team-score">{{ s.teams.team1.score }}</div>
-          @if (sessionService.myTeams().includes('team1')) {
-            <app-score-controls team="team1" />
+      @if (s.scrim) {
+        <app-scrim-board />
+      } @else {
+        <div class="scoreboard" [class.three-team]="!!s.teams.team3">
+          @if (s.teams.team3 && roomCode()) {
+            <div class="room-code-pill">{{ roomCode() }}</div>
           }
-        </div>
 
-        @if (!s.teams.team3) {
-          <div class="divider">
-            <span class="vs">VS</span>
-            @if (roomCode()) {
-              <div class="room-code-display">{{ roomCode() }}</div>
-            }
-          </div>
-        }
-
-        <div
-          class="team-panel"
-          [style.background-color]="getColor(s.teams.team2.color).bg"
-          [style.color]="getColor(s.teams.team2.color).text"
-        >
-          <div class="team-name">{{ s.teams.team2.name || 'Team 2' }}</div>
-          <div class="team-score">{{ s.teams.team2.score }}</div>
-          @if (sessionService.myTeams().includes('team2')) {
-            <app-score-controls team="team2" />
-          }
-        </div>
-
-        @if (s.teams.team3; as team3) {
           <div
             class="team-panel"
-            [style.background-color]="getColor(team3.color).bg"
-            [style.color]="getColor(team3.color).text"
+            [style.background-color]="getColor(s.teams.team1.color).bg"
+            [style.color]="getColor(s.teams.team1.color).text"
           >
-            <div class="team-name">{{ team3.name || 'Team 3' }}</div>
-            <div class="team-score">{{ team3.score }}</div>
-            @if (sessionService.myTeams().includes('team3')) {
-              <app-score-controls team="team3" />
+            <div class="team-name">{{ s.teams.team1.name || 'Team 1' }}</div>
+            <div class="team-score">{{ s.teams.team1.score }}</div>
+            @if (sessionService.myTeams().includes('team1')) {
+              <app-score-controls team="team1" />
             }
           </div>
-        }
-      </div>
+
+          @if (!s.teams.team3) {
+            <div class="divider">
+              <span class="vs">VS</span>
+              @if (roomCode()) {
+                <div class="room-code-display">{{ roomCode() }}</div>
+              }
+            </div>
+          }
+
+          <div
+            class="team-panel"
+            [style.background-color]="getColor(s.teams.team2.color).bg"
+            [style.color]="getColor(s.teams.team2.color).text"
+          >
+            <div class="team-name">{{ s.teams.team2.name || 'Team 2' }}</div>
+            <div class="team-score">{{ s.teams.team2.score }}</div>
+            @if (sessionService.myTeams().includes('team2')) {
+              <app-score-controls team="team2" />
+            }
+          </div>
+
+          @if (s.teams.team3; as team3) {
+            <div
+              class="team-panel"
+              [style.background-color]="getColor(team3.color).bg"
+              [style.color]="getColor(team3.color).text"
+            >
+              <div class="team-name">{{ team3.name || 'Team 3' }}</div>
+              <div class="team-score">{{ team3.score }}</div>
+              @if (sessionService.myTeams().includes('team3')) {
+                <app-score-controls team="team3" />
+              }
+            </div>
+          }
+        </div>
+      }
     }
   `,
   styles: `
