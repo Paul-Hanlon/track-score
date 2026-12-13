@@ -1,12 +1,14 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, OnDestroy, computed, inject, signal } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { SessionService } from '../../core/services/session.service';
 import { TeamKey } from '../../core/models/session.model';
 import { Standing, computeScrimResults, ordinal, scrimTeamName } from '../../core/scrim/scrim';
+import { SocialImage, generateScrimSocials } from '../../core/scrim/scrim-socials';
+import { ScrimSocialsPanelComponent } from './scrim-socials-panel.component';
 
 @Component({
   selector: 'app-scrim-results',
-  imports: [MatIconModule],
+  imports: [MatIconModule, ScrimSocialsPanelComponent],
   template: `
     @if (results(); as r) {
       <main class="results">
@@ -119,11 +121,19 @@ import { Standing, computeScrimResults, ordinal, scrimTeamName } from '../../cor
 
         @if (sessionService.isHost()) {
           <div class="actions">
+            <button type="button" class="pill" (click)="makeSocials()" [disabled]="busy()">
+              <mat-icon>photo_camera</mat-icon>
+              {{ busy() ? 'Making images…' : 'Socials' }}
+            </button>
             <button type="button" class="pill" (click)="reopen()">
               <mat-icon>undo</mat-icon>
               Back to period {{ lastPeriod() }}
             </button>
           </div>
+
+          @if (socials().length) {
+            <app-scrim-socials-panel [images]="socials()" />
+          }
         }
       </main>
     }
@@ -409,11 +419,13 @@ import { Standing, computeScrimResults, ordinal, scrimTeamName } from '../../cor
 
     .actions {
       display: flex;
+      flex-wrap: wrap;
       justify-content: center;
+      gap: var(--space-sm);
     }
   `,
 })
-export class ScrimResultsComponent {
+export class ScrimResultsComponent implements OnDestroy {
   sessionService = inject(SessionService);
   ordinal = ordinal;
 
@@ -433,6 +445,28 @@ export class ScrimResultsComponent {
   name(team: TeamKey): string {
     const s = this.sessionService.currentSession();
     return s ? scrimTeamName(s, team) : '';
+  }
+
+  socials = signal<SocialImage[]>([]);
+  busy = signal(false);
+  async makeSocials(): Promise<void> {
+    const session = this.sessionService.currentSession();
+    if (!session) return;
+    this.busy.set(true);
+    try {
+      this.revoke();
+      this.socials.set(await generateScrimSocials(session));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  ngOnDestroy(): void {
+    this.revoke();
+  }
+
+  private revoke(): void {
+    this.socials().forEach((i) => URL.revokeObjectURL(i.url));
   }
 
   reopen(): void {

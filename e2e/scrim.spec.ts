@@ -202,6 +202,43 @@ test.describe('Scrim', () => {
     await expect(h2h.nth(0)).toContainText('P1: 3–1');
     await expect(h2h.nth(0)).toContainText('P4: 1–1');
 
+    // Host makes the Instagram images: one per team, then the podium
+    await expect(scorerA.getByRole('button', { name: 'Socials' })).toHaveCount(0);
+    await host.getByRole('button', { name: 'Socials' }).click();
+    const images = host.getByTestId('social-image');
+    await expect(images).toHaveCount(4);
+    await expect(images.nth(0)).toContainText('Rockets');
+    await expect(images.nth(1)).toContainText('Team B');
+    await expect(images.nth(2)).toContainText('Team C');
+    await expect(images.nth(3)).toContainText('Podium');
+    await expect(host.getByRole('link', { name: 'Download Podium' })).toHaveAttribute(
+      'download',
+      'scrim-podium.png',
+    );
+    const sizes = await images
+      .locator('img')
+      .evaluateAll((els) =>
+        (els as HTMLImageElement[]).map((i) => `${i.naturalWidth}x${i.naturalHeight}`),
+      );
+    expect(sizes).toEqual(Array(4).fill('1080x1350'));
+    if (process.env['SOCIALS_DIR']) {
+      const dir = process.env['SOCIALS_DIR'];
+      const pngs = await images.locator('img').evaluateAll((els) =>
+        Promise.all(
+          (els as HTMLImageElement[]).map(async (i) => {
+            const buf = await (await fetch(i.src)).arrayBuffer();
+            let bin = '';
+            new Uint8Array(buf).forEach((b) => (bin += String.fromCharCode(b)));
+            return btoa(bin);
+          }),
+        ),
+      );
+      const fs = await import('node:fs');
+      pngs.forEach((b64, i) =>
+        fs.writeFileSync(`${dir}/social-${i + 1}.png`, Buffer.from(b64, 'base64')),
+      );
+    }
+
     // Host can reopen the last period
     await host.getByRole('button', { name: /Back to period 6/ }).click();
     await expectPeriod(scorerB, 6);
