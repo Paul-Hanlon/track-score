@@ -17,7 +17,14 @@ import {
 } from '@angular/fire/firestore';
 import { AuthService } from './auth.service';
 import { AnalyticsService } from './analytics.service';
-import { Session, TeamKey, TeamColor, SavedSession, SessionType } from '../models/session.model';
+import {
+  Player,
+  Session,
+  TeamKey,
+  TeamColor,
+  SavedSession,
+  SessionType,
+} from '../models/session.model';
 import { SCRIM_TEAMS, createScrim, keeperTeamOf, offTeam } from '../scrim/scrim';
 
 @Injectable({ providedIn: 'root' })
@@ -116,7 +123,7 @@ export class SessionService {
     return docRef.id;
   }
 
-  async joinSession(roomCode: string): Promise<string | null> {
+  async joinSession(roomCode: string): Promise<{ id: string; isScrim: boolean } | null> {
     const uid = this.authService.uid();
     const displayName = this.authService.displayName();
     if (!uid) throw new Error('Not authenticated');
@@ -143,7 +150,7 @@ export class SessionService {
 
     this.saveToHistory(sessionDoc.id, roomCode.toUpperCase(), 'viewer');
     this.analyticsService.trackSessionJoin(roomCode.toUpperCase());
-    return sessionDoc.id;
+    return { id: sessionDoc.id, isScrim: !!sessionData.scrim };
   }
 
   listenToSession(sessionId: string): void {
@@ -166,6 +173,12 @@ export class SessionService {
     const docRef = doc(this.firestore, 'sessions', id);
     await updateDoc(docRef, { [`teams.${team}.name`]: name });
     this.analyticsService.trackTeamNameChange(team);
+  }
+
+  async setTeamPlayers(team: TeamKey, players: Player[]): Promise<void> {
+    const id = this.sessionId();
+    if (!id) return;
+    await updateDoc(doc(this.firestore, 'sessions', id), { [`teams.${team}.players`]: players });
   }
 
   async setTeamColor(team: TeamKey, color: TeamColor): Promise<void> {

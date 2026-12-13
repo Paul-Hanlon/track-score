@@ -12,6 +12,14 @@ export interface Team {
   color: TeamColor;
   score: number;
   scoreKeeperUid: string | null;
+  /** Team roster, in the order the host entered it. Used by scrims. */
+  players?: Player[];
+}
+
+export interface Player {
+  name: string;
+  /** Skater number as written on the jersey, e.g. "12" or "007"; '' if none. */
+  number: string;
 }
 
 export interface Participant {

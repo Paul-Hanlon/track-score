@@ -1,4 +1,4 @@
-import { Scrim, ScrimPeriod, Session, TeamKey } from '../models/session.model';
+import { Player, Scrim, ScrimPeriod, Session, TeamKey } from '../models/session.model';
 
 export const SCRIM_TEAMS: TeamKey[] = ['team1', 'team2', 'team3'];
 
@@ -82,6 +82,45 @@ export function periodTimeLabel(period: ScrimPeriod): string {
   if (!period.start || !isValidTime(period.start)) return '';
   if (!period.minutes) return period.start;
   return `${period.start}–${addMinutes(period.start, period.minutes)}`;
+}
+
+/**
+ * Parses pasted roster lines into players. Each non-empty line is one player;
+ * a leading token containing a digit is taken as the skater number:
+ * "12 Jane Smith", "#007 Roller Ruth", "Sam Jones" (no number).
+ */
+export function parsePlayers(text: string): Player[] {
+  return text
+    .split(/\r?\n/)
+    .map((line) => line.trim().replace(/\s+/g, ' '))
+    .filter((line) => line.length > 0)
+    .map((line) => {
+      const m = /^#?(\S*\d\S*)\s+(.+)$/.exec(line);
+      const player = m ? { number: m[1], name: m[2] } : { number: '', name: line };
+      return { number: player.number.slice(0, 6), name: player.name.slice(0, 60) };
+    });
+}
+
+export interface TeamPeriodView {
+  n: number;
+  period: ScrimPeriod;
+  playing: boolean;
+  opponent: TeamKey | null;
+  jersey: 'white' | 'black' | null;
+}
+
+/** A team's view of the running order: every period, in order, playing or scoring. */
+export function teamRunningOrder(scrim: Scrim, team: TeamKey): TeamPeriodView[] {
+  return scrim.periods.map((period, i) => {
+    const playing = period.teams.includes(team);
+    return {
+      n: i + 1,
+      period,
+      playing,
+      opponent: playing ? period.teams.find((t) => t !== team)! : null,
+      jersey: playing ? jerseyOf(period, team) : null,
+    };
+  });
 }
 
 export function offTeam(period: ScrimPeriod): TeamKey {

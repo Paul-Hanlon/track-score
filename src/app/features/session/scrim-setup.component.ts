@@ -12,11 +12,12 @@ import {
   scrimTeamName,
 } from '../../core/scrim/scrim';
 import { TeamConfigComponent } from './team-config.component';
+import { ScrimRosterEditorComponent } from './scrim-roster-editor.component';
 
 /** Lobby section for a scrim: running order, team names and each team's scorers. */
 @Component({
   selector: 'app-scrim-setup',
-  imports: [MatIconModule, TeamConfigComponent],
+  imports: [MatIconModule, TeamConfigComponent, ScrimRosterEditorComponent],
   template: `
     @if (session(); as s) {
       @if (s.scrim; as scrim) {
@@ -91,6 +92,9 @@ import { TeamConfigComponent } from './team-config.component';
                 }
               </div>
               <app-team-config #cfg [teamKey]="t" [team]="s.teams[t]!" [showColor]="false" />
+              @if (isHost()) {
+                <app-scrim-roster-editor [team]="t" [teamLabel]="teamName(t)" />
+              }
               <div class="scorers">
                 <span class="scorers-label">
                   Scorers · periods {{ scoringPeriods(t).join(' & ') }}

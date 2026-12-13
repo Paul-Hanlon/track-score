@@ -17,6 +17,11 @@ const COLOR_MAP: Record<string, { bg: string; text: string }> = {
   imports: [MatIconModule, ScoreControlsComponent, BrandHeaderComponent, ScrimBoardComponent],
   template: `
     <app-brand-header [tagline]="sessionService.isScrim() ? 'scrim' : 'live scoreboard'">
+      @if (sessionService.isScrim()) {
+        <button type="button" class="icon-btn" (click)="goToRosters()" aria-label="Team rosters">
+          <mat-icon>groups</mat-icon>
+        </button>
+      }
       @if (sessionService.isHost()) {
         <button type="button" class="icon-btn" (click)="goToLobby()" aria-label="Lobby settings">
           <mat-icon>settings</mat-icon>
@@ -272,6 +277,11 @@ export class ScoreboardComponent implements OnInit, OnDestroy {
 
   getColor(color: string): { bg: string; text: string } {
     return COLOR_MAP[color] ?? COLOR_MAP['white'];
+  }
+
+  goToRosters(): void {
+    const id = this.sessionService.sessionId();
+    this.router.navigate(['/session', id, 'teams']);
   }
 
   goToLobby(): void {

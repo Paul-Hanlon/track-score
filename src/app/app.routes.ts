@@ -21,6 +21,12 @@ export const routes: Routes = [
     canActivate: [authGuard],
   },
   {
+    path: 'session/:sessionId/teams',
+    loadComponent: () =>
+      import('./features/session/scrim-rosters.component').then((m) => m.ScrimRostersComponent),
+    canActivate: [authGuard],
+  },
+  {
     path: 'session/:sessionId',
     loadComponent: () =>
       import('./features/session/scoreboard.component').then((m) => m.ScoreboardComponent),

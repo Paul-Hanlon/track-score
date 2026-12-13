@@ -1,7 +1,9 @@
 import {
   SCRIM_SCHEDULE,
   addMinutes,
+  parsePlayers,
   periodTimeLabel,
+  teamRunningOrder,
   SCRIM_TEAMS,
   computeScrimResults,
   createScrim,
@@ -73,6 +75,31 @@ describe('scrim schedule', () => {
     expect(periodTimeLabel({ teams: ['team1', 'team2'], white: 'team1', start: '09:00' })).toBe(
       '09:00',
     );
+  });
+
+  it('parses pasted roster lines with optional skater numbers', () => {
+    expect(
+      parsePlayers('12 Jane Smith\n#007  Roller Ruth\n\n  Sam Jones \nR2D2 Droid Dee'),
+    ).toEqual([
+      { number: '12', name: 'Jane Smith' },
+      { number: '007', name: 'Roller Ruth' },
+      { number: '', name: 'Sam Jones' },
+      { number: 'R2D2', name: 'Droid Dee' },
+    ]);
+  });
+
+  it("lays out a team's day in order", () => {
+    const order = teamRunningOrder(createScrim(), 'team1');
+    expect(
+      order.map((o) => (o.playing ? `${o.n}:${o.opponent}:${o.jersey}` : `${o.n}:off`)),
+    ).toEqual([
+      '1:team2:white',
+      '2:off',
+      '3:team3:black',
+      '4:team2:black',
+      '5:off',
+      '6:team3:white',
+    ]);
   });
 
   it('knows when each team keeps score', () => {

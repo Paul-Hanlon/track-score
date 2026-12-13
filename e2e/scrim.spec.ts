@@ -11,7 +11,10 @@ async function joinAs(browser: Browser, name: string, roomCode: string): Promise
   await signInAnonymously(page, name);
   await page.getByLabel('Room Code').fill(roomCode);
   await page.getByRole('button', { name: 'Join' }).click();
-  await page.waitForURL('**/session/**');
+  // Joining a scrim opens the team rosters first
+  await page.waitForURL('**/teams');
+  await page.getByRole('button', { name: 'Go to scoreboard' }).click();
+  await page.waitForURL(/\/session\/[^/]+$/);
   return page;
 }
 
@@ -228,5 +231,77 @@ test.describe('Scrim', () => {
     await expect(scorerC.getByTestId('scrim-duty')).toHaveCount(0);
 
     await hostCtx.close();
+  });
+
+  test('rosters: host adds players, joiners flick through teams, then reopen from the scoreboard', async ({
+    browser,
+  }) => {
+    const hostCtx = await browser.newContext();
+    const host = await hostCtx.newPage();
+    await signInAnonymously(host, 'Coach');
+    await host.getByRole('button', { name: 'Set up scrim' }).click();
+    await host.waitForURL('**/lobby');
+    const roomCode = (await host.locator('.room-code').textContent())!.trim();
+
+    // Host pastes rosters (number first, one per line)
+    await host
+      .getByLabel('Add players to Team A')
+      .fill('12 Jane Smith\n#7 Ruth Less\nNo Number Nell');
+    await host.getByRole('button', { name: 'Add 3 players' }).click();
+    const cardA = host.getByTestId('scrim-team-card').first();
+    await expect(cardA).toContainText('Players (3)');
+    await cardA.getByRole('button', { name: 'Remove No Number Nell' }).click();
+    await expect(cardA).toContainText('Players (2)');
+    await host.getByLabel('Add players to Team B').fill('99 Bo Blocker');
+    await host.getByRole('button', { name: 'Add 1 player' }).click();
+    await expect(host.getByTestId('scrim-team-card').nth(1)).toContainText('Bo Blocker');
+
+    // A newcomer joins and lands on the rosters, not the scoreboard
+    const ctx = await browser.newContext();
+    const page = await ctx.newPage();
+    await signInAnonymously(page, 'Newbie');
+    await page.getByLabel('Room Code').fill(roomCode);
+    await page.getByRole('button', { name: 'Join' }).click();
+    await page.waitForURL('**/teams');
+
+    const slides = page.getByTestId('roster-slide');
+    await expect(slides).toHaveCount(3);
+    const a = slides.nth(0);
+    await expect(a).toBeInViewport();
+    await expect(a).toContainText('Team A');
+    await expect(a).toContainText('2 skaters');
+    await expect(a.getByTestId('roster-players')).toContainText('12');
+    await expect(a.getByTestId('roster-players')).toContainText('Jane Smith');
+    await expect(a.getByTestId('roster-players')).toContainText('Ruth Less');
+    // Team A's day in order
+    const games = a.locator('.games li');
+    await expect(games).toHaveCount(6);
+    await expect(games.nth(0)).toContainText('11:35');
+    await expect(games.nth(0)).toContainText('White v Team B');
+    await expect(games.nth(1)).toContainText('Off · scoring');
+    await expect(games.nth(2)).toContainText('Black v Team C');
+
+    // Flick to Team B
+    await page.getByRole('button', { name: 'Next team' }).click();
+    await expect(slides.nth(1)).toBeInViewport();
+    await expect(slides.nth(1)).toContainText('Bo Blocker');
+    await expect(page.getByRole('button', { name: 'Show Team B' })).toHaveClass(/active/);
+    // Team C has no players yet
+    await page.getByRole('button', { name: 'Show Team C' }).click();
+    await expect(slides.nth(2)).toBeInViewport();
+    await expect(slides.nth(2)).toContainText("Players haven't been added yet.");
+
+    // On to the scoreboard, and back to the rosters from its header
+    await page.getByRole('button', { name: 'Go to scoreboard' }).click();
+    await page.waitForURL(/\/session\/[^/]+$/);
+    await expect(page.getByTestId('scrim-period')).toBeVisible();
+    await page.getByRole('button', { name: 'Team rosters' }).click();
+    await page.waitForURL('**/teams');
+    await expect(slides.nth(0)).toContainText('Jane Smith');
+    await page.getByRole('button', { name: 'Go to scoreboard' }).click();
+    await page.waitForURL(/\/session\/[^/]+$/);
+
+    await hostCtx.close();
+    await ctx.close();
   });
 });
