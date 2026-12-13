@@ -254,7 +254,17 @@ test.describe('Scrim', () => {
     await expect(cardA).toContainText('Players (2)');
     await host.getByLabel('Add players to Team B').fill('99 Bo Blocker');
     await host.getByRole('button', { name: 'Add 1 player' }).click();
-    await expect(host.getByTestId('scrim-team-card').nth(1)).toContainText('Bo Blocker');
+    const cardB = host.getByTestId('scrim-team-card').nth(1);
+    await expect(cardB).toContainText('Bo Blocker');
+
+    // One tap moves a player across teams, and back again
+    await cardA.getByRole('button', { name: 'Move Ruth Less to Team B' }).click();
+    await expect(cardA).toContainText('Players (1)');
+    await expect(cardB).toContainText('Players (2)');
+    await expect(cardB).toContainText('Ruth Less');
+    await cardB.getByRole('button', { name: 'Move Ruth Less to Team A' }).click();
+    await expect(cardA).toContainText('Players (2)');
+    await expect(cardB).toContainText('Players (1)');
 
     // A newcomer joins and lands on the rosters, not the scoreboard
     const ctx = await browser.newContext();

@@ -2,9 +2,9 @@ import { Component, computed, inject, input, signal } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { SessionService } from '../../core/services/session.service';
 import { TeamKey } from '../../core/models/session.model';
-import { parsePlayers } from '../../core/scrim/scrim';
+import { parsePlayers, SCRIM_LETTERS, SCRIM_TEAMS, scrimTeamName } from '../../core/scrim/scrim';
 
-/** Host-only roster editor for one scrim team: paste or type players, remove them. */
+/** Host-only roster editor for one scrim team: paste or type players, move them to another team, remove them. */
 @Component({
   selector: 'app-scrim-roster-editor',
   imports: [MatIconModule],
@@ -17,6 +17,17 @@ import { parsePlayers } from '../../core/scrim/scrim';
             <li>
               <span class="num">{{ p.number || '–' }}</span>
               <span class="name">{{ p.name }}</span>
+              @for (o of otherTeams(); track o.key) {
+                <button
+                  type="button"
+                  class="move"
+                  (click)="move(i, o.key)"
+                  [attr.aria-label]="'Move ' + p.name + ' to ' + o.name"
+                  [title]="'Move to ' + o.name"
+                >
+                  → {{ o.letter }}
+                </button>
+              }
               <button
                 type="button"
                 class="remove"
@@ -85,6 +96,19 @@ import { parsePlayers } from '../../core/scrim/scrim';
       white-space: nowrap;
     }
 
+    .move {
+      padding: 2px 7px;
+      border: 1px solid var(--color-border-strong);
+      border-radius: 999px;
+      background: none;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--color-primary);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
     .remove {
       display: inline-flex;
       padding: 2px;
@@ -120,11 +144,24 @@ export class ScrimRosterEditorComponent {
   toAdd = computed(() => parsePlayers(this.draft()));
   players = computed(() => this.sessionService.currentSession()?.teams[this.team()]?.players ?? []);
 
+  otherTeams = computed(() => {
+    const session = this.sessionService.currentSession();
+    return SCRIM_TEAMS.filter((t) => t !== this.team()).map((key) => ({
+      key,
+      letter: SCRIM_LETTERS[key],
+      name: session ? scrimTeamName(session, key) : `Team ${SCRIM_LETTERS[key]}`,
+    }));
+  });
+
   add(): void {
     const added = this.toAdd();
     if (!added.length) return;
     this.sessionService.setTeamPlayers(this.team(), [...this.players(), ...added]);
     this.draft.set('');
+  }
+
+  move(index: number, to: TeamKey): void {
+    this.sessionService.movePlayer(this.team(), index, to);
   }
 
   remove(index: number): void {

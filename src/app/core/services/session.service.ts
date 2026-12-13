@@ -181,6 +181,20 @@ export class SessionService {
     await updateDoc(doc(this.firestore, 'sessions', id), { [`teams.${team}.players`]: players });
   }
 
+  /** Move one player between teams in a single write, so nobody sees them on both or neither. */
+  async movePlayer(from: TeamKey, index: number, to: TeamKey): Promise<void> {
+    const id = this.sessionId();
+    const teams = this.currentSession()?.teams;
+    if (!id || !teams || from === to) return;
+    const source = teams[from]?.players ?? [];
+    const player = source[index];
+    if (!player) return;
+    await updateDoc(doc(this.firestore, 'sessions', id), {
+      [`teams.${from}.players`]: source.filter((_, i) => i !== index),
+      [`teams.${to}.players`]: [...(teams[to]?.players ?? []), player],
+    });
+  }
+
   async setTeamColor(team: TeamKey, color: TeamColor): Promise<void> {
     const id = this.sessionId();
     if (!id) return;
