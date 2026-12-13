@@ -59,12 +59,12 @@ describe('scrim schedule', () => {
   it('gives every period the default first-whistle time and length', () => {
     const scrim = createScrim();
     expect(scrim.periods.map(periodTimeLabel)).toEqual([
-      '11:35–11:55',
-      '12:00–12:20',
-      '12:25–12:45',
-      '12:50–13:05',
-      '13:10–13:25',
-      '13:30–13:45',
+      '11:40–12:00',
+      '12:05–12:25',
+      '12:30–12:50',
+      '12:55–13:10',
+      '13:15–13:30',
+      '13:35–13:50',
     ]);
   });
 

@@ -63,13 +63,13 @@ test.describe('Scrim', () => {
     await expect(host.getByTestId('scrim-schedule').locator('li')).toHaveCount(6);
     // Default timings from the day plan, editable by the host
     const timings = host.getByTestId('period-timing');
-    await expect(timings.nth(0).getByLabel('Period 1 first whistle')).toHaveValue('11:35');
+    await expect(timings.nth(0).getByLabel('Period 1 first whistle')).toHaveValue('11:40');
     await expect(timings.nth(0).getByLabel('Period 1 length in minutes')).toHaveValue('20');
-    await expect(timings.nth(0)).toContainText('→ 11:55');
-    await expect(timings.nth(5).getByLabel('Period 6 first whistle')).toHaveValue('13:30');
-    await expect(timings.nth(5)).toContainText('→ 13:45');
-    await timings.nth(1).getByLabel('Period 2 first whistle').fill('12:05');
-    await expect(timings.nth(1)).toContainText('→ 12:25');
+    await expect(timings.nth(0)).toContainText('→ 12:00');
+    await expect(timings.nth(5).getByLabel('Period 6 first whistle')).toHaveValue('13:35');
+    await expect(timings.nth(5)).toContainText('→ 13:50');
+    await timings.nth(1).getByLabel('Period 2 first whistle').fill('12:10');
+    await expect(timings.nth(1)).toContainText('→ 12:30');
     // No standard-session controls
     await expect(host.getByRole('button', { name: /Add Team 3/ })).toHaveCount(0);
     await expect(host.getByText('Team Colour')).toHaveCount(0);
@@ -95,12 +95,12 @@ test.describe('Scrim', () => {
     await expectPeriod(scorerC, 1);
     await expect(scorerC.locator('app-score-controls')).toHaveCount(2);
     await expect(scorerC.getByTestId('scrim-duty')).toContainText("You're scoring period 1");
-    await expect(scorerC.getByTestId('scrim-duty')).toContainText('until 11:55');
+    await expect(scorerC.getByTestId('scrim-duty')).toContainText('until 12:00');
     await expect(scorerA.locator('app-score-controls')).toHaveCount(0);
     await expect(scorerA.getByTestId('scrim-duty')).toContainText('you score period 2');
-    // Host moved period 2 to 12:05 in the lobby; the scorer's phone shows the new time
-    await expect(scorerA.getByTestId('scrim-duty')).toContainText('you score period 2 at 12:05');
-    await expect(scorerC.getByTestId('scrim-period-time')).toHaveText('11:35–11:55');
+    // Host moved period 2 to 12:10 in the lobby; the scorer's phone shows the new time
+    await expect(scorerA.getByTestId('scrim-duty')).toContainText('you score period 2 at 12:10');
+    await expect(scorerC.getByTestId('scrim-period-time')).toHaveText('11:40–12:00');
     await expect(scorerB.locator('app-score-controls')).toHaveCount(0);
     await expect(scorerC.locator('.team-panel').first()).toContainText('Rockets');
     await expect(scorerC.locator('.team-panel').first().locator('.jersey-tag')).toHaveText('white');
@@ -116,7 +116,7 @@ test.describe('Scrim', () => {
     await host.waitForURL(/\/session\/[^/]+$/);
     await expectPeriod(host, 1);
     await expect(host.getByRole('button', { name: 'Previous period' })).toBeDisabled();
-    await expect(host.getByRole('button', { name: /Next: period 2/ })).toContainText('12:05');
+    await expect(host.getByRole('button', { name: /Next: period 2/ })).toContainText('12:10');
     await host.getByRole('button', { name: /Next: period 2/ }).click();
 
     // Period 2: B v C, A scoring. Scores are isolated: fresh 0-0.
@@ -276,7 +276,7 @@ test.describe('Scrim', () => {
     // Team A's day in order
     const games = a.locator('.games li');
     await expect(games).toHaveCount(6);
-    await expect(games.nth(0)).toContainText('11:35');
+    await expect(games.nth(0)).toContainText('11:40');
     await expect(games.nth(0)).toContainText('White v Team B');
     await expect(games.nth(1)).toContainText('Off · scoring');
     await expect(games.nth(2)).toContainText('Black v Team C');

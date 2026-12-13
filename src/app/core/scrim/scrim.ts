@@ -23,17 +23,17 @@ export const SCRIM_SCHEDULE: ScrimPeriod[] = [
 ];
 
 /**
- * Default timings, by position in the running order: first whistle 11:35, three
+ * Default timings, by position in the running order: first whistle 11:40, three
  * 20-minute periods then three 15-minute periods, each followed by a 5-minute
  * break for prep and warm-ups. The host can change them per scrim in the lobby.
  */
 export const SCRIM_TIMINGS: { start: string; minutes: number }[] = [
-  { start: '11:35', minutes: 20 },
-  { start: '12:00', minutes: 20 },
-  { start: '12:25', minutes: 20 },
-  { start: '12:50', minutes: 15 },
-  { start: '13:10', minutes: 15 },
-  { start: '13:30', minutes: 15 },
+  { start: '11:40', minutes: 20 },
+  { start: '12:05', minutes: 20 },
+  { start: '12:30', minutes: 20 },
+  { start: '12:55', minutes: 15 },
+  { start: '13:15', minutes: 15 },
+  { start: '13:35', minutes: 15 },
 ];
 
 /** Display name for a scrim team: its given name, else "Team A/B/C". */
@@ -77,7 +77,7 @@ export function addMinutes(time: string, minutes: number): string {
   return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
 }
 
-/** "11:35–11:55", or just the start if there is no length, or '' if the period has no time. */
+/** "11:40–12:00", or just the start if there is no length, or '' if the period has no time. */
 export function periodTimeLabel(period: ScrimPeriod): string {
   if (!period.start || !isValidTime(period.start)) return '';
   if (!period.minutes) return period.start;
