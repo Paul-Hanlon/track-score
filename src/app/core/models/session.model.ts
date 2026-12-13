@@ -42,6 +42,10 @@ export interface ScrimPeriod {
   teams: [TeamKey, TeamKey];
   /** Which of the two playing teams wears white; the other wears black. */
   white: TeamKey;
+  /** Scheduled first whistle, 24h "HH:MM". Absent on scrims created before timings existed. */
+  start?: string;
+  /** Scheduled length in minutes. */
+  minutes?: number;
 }
 
 export interface Scrim {

@@ -22,6 +22,20 @@ export const SCRIM_SCHEDULE: ScrimPeriod[] = [
   { teams: ['team3', 'team1'], white: 'team1' }, // C (Black) vs A (White)
 ];
 
+/**
+ * Default timings, by position in the running order: first whistle 11:35, three
+ * 20-minute periods then three 15-minute periods, each followed by a 5-minute
+ * break for prep and warm-ups. The host can change them per scrim in the lobby.
+ */
+export const SCRIM_TIMINGS: { start: string; minutes: number }[] = [
+  { start: '11:35', minutes: 20 },
+  { start: '12:00', minutes: 20 },
+  { start: '12:25', minutes: 20 },
+  { start: '12:50', minutes: 15 },
+  { start: '13:10', minutes: 15 },
+  { start: '13:30', minutes: 15 },
+];
+
 /** Display name for a scrim team: its given name, else "Team A/B/C". */
 export function scrimTeamName(session: Session, team: TeamKey): string {
   return session.teams[team]?.name || `Team ${SCRIM_LETTERS[team]}`;
@@ -39,10 +53,35 @@ export function createScrim(): Scrim {
   return {
     currentPeriod: 1,
     phase: 'live',
-    periods: SCRIM_SCHEDULE.map((p) => ({ teams: [...p.teams], white: p.white })),
+    periods: SCRIM_SCHEDULE.map((p, i) => ({
+      teams: [...p.teams],
+      white: p.white,
+      ...SCRIM_TIMINGS[i],
+    })),
     scores,
     keepers: { team1: [], team2: [], team3: [] },
   };
+}
+
+const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+export function isValidTime(value: string): boolean {
+  return TIME_RE.test(value);
+}
+
+/** Adds minutes to a "HH:MM" time, wrapping past midnight. */
+export function addMinutes(time: string, minutes: number): string {
+  const m = TIME_RE.exec(time);
+  if (!m) return '';
+  const total = (((Number(m[1]) * 60 + Number(m[2]) + minutes) % 1440) + 1440) % 1440;
+  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+}
+
+/** "11:35–11:55", or just the start if there is no length, or '' if the period has no time. */
+export function periodTimeLabel(period: ScrimPeriod): string {
+  if (!period.start || !isValidTime(period.start)) return '';
+  if (!period.minutes) return period.start;
+  return `${period.start}–${addMinutes(period.start, period.minutes)}`;
 }
 
 export function offTeam(period: ScrimPeriod): TeamKey {

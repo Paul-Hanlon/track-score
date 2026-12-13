@@ -5,7 +5,9 @@ import { TeamKey } from '../../core/models/session.model';
 import {
   SCRIM_LETTERS,
   SCRIM_TEAMS,
+  isValidTime,
   offTeam,
+  periodTimeLabel,
   scoringPeriodsFor,
   scrimTeamName,
 } from '../../core/scrim/scrim';
@@ -40,6 +42,32 @@ import { TeamConfigComponent } from './team-config.component';
                 </span>
                 <span class="scorer">
                   <mat-icon>edit_note</mat-icon>{{ teamName(offTeam(p)) }}
+                </span>
+                <span class="timing" data-testid="period-timing">
+                  @if (isHost()) {
+                    <input
+                      type="time"
+                      class="time-input"
+                      [value]="p.start ?? ''"
+                      (change)="setStart(i, $event)"
+                      [attr.aria-label]="'Period ' + (i + 1) + ' first whistle'"
+                    />
+                    <input
+                      type="number"
+                      class="minutes-input"
+                      min="1"
+                      max="120"
+                      [value]="p.minutes ?? ''"
+                      (change)="setMinutes(i, $event)"
+                      [attr.aria-label]="'Period ' + (i + 1) + ' length in minutes'"
+                    />
+                    <span class="unit">min</span>
+                    @if (timeLabel(p); as label) {
+                      <span class="ends">→ {{ label.split('–')[1] }}</span>
+                    }
+                  } @else {
+                    {{ timeLabel(p) || 'No time set' }}
+                  }
                 </span>
               </li>
             }
@@ -226,6 +254,32 @@ import { TeamConfigComponent } from './team-config.component';
         color: var(--color-text-muted);
       }
 
+      .timing {
+        grid-column: 2 / -1;
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+        font-family: var(--font-mono);
+        font-size: 0.8125rem;
+        color: var(--color-text-secondary);
+      }
+
+      .time-input,
+      .minutes-input {
+        font-family: var(--font-mono);
+        font-size: 0.875rem;
+        padding: 2px 6px;
+        border: 1.5px solid var(--color-border-strong);
+        border-radius: var(--radius-sm);
+        background: var(--color-surface);
+        color: var(--color-text);
+      }
+
+      .minutes-input {
+        width: 4em;
+      }
+
       .scorer {
         display: inline-flex;
         align-items: center;
@@ -311,6 +365,23 @@ export class ScrimSetupComponent {
   scoringPeriods(team: TeamKey): number[] {
     const scrim = this.session()?.scrim;
     return scrim ? scoringPeriodsFor(scrim, team) : [];
+  }
+
+  isHost = this.sessionService.isHost;
+  timeLabel = periodTimeLabel;
+
+  setStart(index: number, event: Event): void {
+    const value = (event.target as HTMLInputElement).value;
+    const period = this.session()?.scrim?.periods[index];
+    if (!period || !isValidTime(value)) return;
+    this.sessionService.setScrimPeriodTiming(index, value, period.minutes ?? 15);
+  }
+
+  setMinutes(index: number, event: Event): void {
+    const minutes = Math.round(Number((event.target as HTMLInputElement).value));
+    const period = this.session()?.scrim?.periods[index];
+    if (!period?.start || !(minutes >= 1 && minutes <= 120)) return;
+    this.sessionService.setScrimPeriodTiming(index, period.start, minutes);
   }
 
   removeScorer(uid: string): void {

@@ -232,6 +232,15 @@ export class SessionService {
     this.analyticsService.trackScrimPeriod(n);
   }
 
+  /** Host changes one period's scheduled first whistle and length. */
+  async setScrimPeriodTiming(index: number, start: string, minutes: number): Promise<void> {
+    const id = this.sessionId();
+    const scrim = this.currentSession()?.scrim;
+    if (!id || !scrim || !scrim.periods[index]) return;
+    const periods = scrim.periods.map((p, i) => (i === index ? { ...p, start, minutes } : p));
+    await updateDoc(doc(this.firestore, 'sessions', id), { 'scrim.periods': periods });
+  }
+
   async finishScrim(): Promise<void> {
     const id = this.sessionId();
     if (!id || !this.currentSession()?.scrim) return;

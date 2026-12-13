@@ -1,5 +1,7 @@
 import {
   SCRIM_SCHEDULE,
+  addMinutes,
+  periodTimeLabel,
   SCRIM_TEAMS,
   computeScrimResults,
   createScrim,
@@ -50,6 +52,27 @@ describe('scrim schedule', () => {
     expect(scrim.scores['p1']).toEqual({ team1: 0, team2: 0 });
     expect(scrim.scores['p2']).toEqual({ team2: 0, team3: 0 });
     expect(Object.keys(scrim.scores)).toEqual(['p1', 'p2', 'p3', 'p4', 'p5', 'p6']);
+  });
+
+  it('gives every period the default first-whistle time and length', () => {
+    const scrim = createScrim();
+    expect(scrim.periods.map(periodTimeLabel)).toEqual([
+      '11:35–11:55',
+      '12:00–12:20',
+      '12:25–12:45',
+      '12:50–13:05',
+      '13:10–13:25',
+      '13:30–13:45',
+    ]);
+  });
+
+  it('formats times safely', () => {
+    expect(addMinutes('23:50', 15)).toBe('00:05');
+    expect(addMinutes('bad', 5)).toBe('');
+    expect(periodTimeLabel({ teams: ['team1', 'team2'], white: 'team1' })).toBe('');
+    expect(periodTimeLabel({ teams: ['team1', 'team2'], white: 'team1', start: '09:00' })).toBe(
+      '09:00',
+    );
   });
 
   it('knows when each team keeps score', () => {

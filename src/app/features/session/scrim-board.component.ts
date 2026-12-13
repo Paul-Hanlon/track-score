@@ -1,11 +1,13 @@
 import { Component, computed, inject } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { SessionService } from '../../core/services/session.service';
-import { TeamKey } from '../../core/models/session.model';
+import { ScrimPeriod, TeamKey } from '../../core/models/session.model';
 import {
   jerseyOf,
   offTeam,
+  addMinutes,
   periodScore,
+  periodTimeLabel,
   scoringPeriodsFor,
   scrimTeamName,
 } from '../../core/scrim/scrim';
@@ -31,8 +33,13 @@ import { ScrimResultsComponent } from './scrim-results.component';
               <span class="period-of">/ {{ scrim.periods.length }}</span>
             </div>
             <div class="period-off">
-              <mat-icon>edit_note</mat-icon>
-              <span>{{ name(offTeam(period)) }} scoring</span>
+              @if (timeLabel(period); as time) {
+                <span class="period-time" data-testid="scrim-period-time">{{ time }}</span>
+              }
+              <span class="off-line">
+                <mat-icon>edit_note</mat-icon>
+                <span>{{ name(offTeam(period)) }} scoring</span>
+              </span>
             </div>
             <div class="room-code-tag">{{ s.roomCode }}</div>
           </div>
@@ -42,12 +49,18 @@ import { ScrimResultsComponent } from './scrim-results.component';
               <div class="duty duty-on" data-testid="scrim-duty">
                 <mat-icon>sports</mat-icon>
                 You're scoring period {{ n }}
+                @if (endTime(period); as end) {
+                  · until {{ end }}
+                }
               </div>
             } @else {
               <div class="duty" data-testid="scrim-duty">
                 <mat-icon>schedule</mat-icon>
                 @if (nextDuty(); as next) {
                   {{ name(team) }} playing · you score period {{ next }}
+                  @if (scrim.periods[next - 1].start; as start) {
+                    at {{ start }}
+                  }
                 } @else {
                   {{ name(team) }} playing · scoring duty done
                 }
@@ -88,7 +101,8 @@ import { ScrimResultsComponent } from './scrim-results.component';
                   <span class="next-text">
                     <span>Next: period {{ n + 1 }}</span>
                     <span class="next-matchup"
-                      >{{ name(next.teams[0]) }} v {{ name(next.teams[1]) }}</span
+                      >{{ next.start ? next.start + ' · ' : '' }}{{ name(next.teams[0]) }} v
+                      {{ name(next.teams[1]) }}</span
                     >
                   </span>
                   <mat-icon>chevron_right</mat-icon>
@@ -153,20 +167,35 @@ import { ScrimResultsComponent } from './scrim-results.component';
       flex: 1;
       min-width: 0;
       display: flex;
-      align-items: center;
-      gap: 4px;
+      flex-direction: column;
+      gap: 2px;
       font-family: var(--font-display);
       font-size: 0.8125rem;
       font-weight: 600;
-      opacity: 0.85;
 
-      span {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+      .period-time {
+        font-family: var(--font-mono);
+        font-weight: 700;
+        color: var(--color-accent);
+        letter-spacing: 0.04em;
+      }
+
+      .off-line {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        min-width: 0;
+        opacity: 0.85;
+
+        span {
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
       }
 
       mat-icon {
+        flex: none;
         font-size: 18px;
         width: 18px;
         height: 18px;
@@ -336,6 +365,7 @@ export class ScrimBoardComponent {
   myTeam = this.sessionService.myScrimTeam;
 
   offTeam = offTeam;
+  timeLabel = periodTimeLabel;
   jersey = jerseyOf;
 
   /** The next period (from now) in which my team sits out and I keep score. */
@@ -345,6 +375,10 @@ export class ScrimBoardComponent {
     if (!scrim || !team) return null;
     return scoringPeriodsFor(scrim, team).find((p) => p > scrim.currentPeriod) ?? null;
   });
+
+  endTime(period: ScrimPeriod): string {
+    return period.start && period.minutes ? addMinutes(period.start, period.minutes) : '';
+  }
 
   name(team: TeamKey): string {
     const s = this.session();
