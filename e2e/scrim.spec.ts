@@ -145,6 +145,13 @@ test.describe('Scrim', () => {
     // Everyone sees the live period score
     await expect(scorerA.locator('.team-panel').first().locator('.team-score')).toHaveText('3');
 
+    // The scorer counts jams within the period; scores stay with the period
+    await expect(scorerC.getByTestId('scrim-jam')).toHaveText('Jam 1');
+    await expect(scorerA.getByRole('button', { name: 'Next jam' })).toHaveCount(0);
+    await scorerC.getByRole('button', { name: 'Next jam' }).click();
+    await expect(scorerA.getByTestId('scrim-jam')).toHaveText('Jam 2');
+    await expect(scorerC.locator('.team-panel').first().locator('.team-score')).toHaveText('3');
+
     // --- Host moves to period 2 ---
     await host.getByRole('button', { name: 'Go to Scoreboard' }).click();
     await host.waitForURL(/\/session\/[^/]+$/);
@@ -153,8 +160,9 @@ test.describe('Scrim', () => {
     await expect(host.getByRole('button', { name: /Next: period 2/ })).toContainText('12:10');
     await host.getByRole('button', { name: /Next: period 2/ }).click();
 
-    // Period 2: B v C, A scoring. Scores are isolated: fresh 0-0.
+    // Period 2: B v C, A scoring. Scores are isolated: fresh 0-0, and the jam count restarts.
     await expectPeriod(scorerA, 2);
+    await expect(scorerA.getByTestId('scrim-jam')).toHaveText('Jam 1');
     await expect(scorerA.locator('app-score-controls')).toHaveCount(2);
     await expect(scorerC.locator('app-score-controls')).toHaveCount(0);
     await expect(scorerC.getByTestId('scrim-duty')).toContainText('you score period 4');

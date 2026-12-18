@@ -40,6 +40,7 @@ import {
   offTeam,
   scrimFormat,
   scrimHasScores,
+  gameClock,
 } from '../scrim/scrim';
 
 @Injectable({ providedIn: 'root' })
@@ -144,6 +145,8 @@ export class SessionService {
         team3: { name: '', color: 'white', score: 0, scoreKeeperUid: null },
       };
       session.scrim = createScrim();
+    } else {
+      session.game = gameClock();
     }
 
     await setDoc(docRef, session);
@@ -354,6 +357,68 @@ export class SessionService {
     }
   }
 
+  /**
+   * Periods format: count the jam within the period on (or back). Scores stay per period. The
+   * current scorers and the host can do this.
+   */
+  async changePeriodJam(delta: 1 | -1): Promise<void> {
+    const id = this.sessionId();
+    const scrim = this.currentSession()?.scrim;
+    if (!id || !scrim || scrimFormat(scrim) !== 'periods' || scrim.phase !== 'live') return;
+    const next = (scrim.periodJam ?? 1) + delta;
+    if (next < 1) return;
+    try {
+      await updateDoc(doc(this.firestore, 'sessions', id), { 'scrim.periodJam': next });
+    } catch (err) {
+      console.warn('Jam change rejected', err);
+    }
+  }
+
+  /** Scrim: who may move the jam counter on: the host and anyone keeping score. */
+  canCountGameJams = computed(() => this.isHost() || this.myTeams().length > 0);
+
+  /** Scrim: host sets how many periods there are (keeping times already set). */
+  async setGamePeriodCount(count: number): Promise<void> {
+    const id = this.sessionId();
+    const s = this.currentSession();
+    if (!id || !s || s.scrim) return;
+    await updateDoc(doc(this.firestore, 'sessions', id), { game: gameClock(count, s.game) });
+  }
+
+  /** Scrim: host changes one period's first whistle and length. */
+  async setGamePeriodTiming(index: number, start: string, minutes: number): Promise<void> {
+    const id = this.sessionId();
+    const game = this.currentSession()?.game;
+    if (!id || !game?.periods[index]) return;
+    const periods = game.periods.map((p, i) => (i === index ? { start, minutes } : p));
+    await updateDoc(doc(this.firestore, 'sessions', id), { 'game.periods': periods });
+  }
+
+  /** Scrim: host moves to another period; its jam count starts at 1. */
+  async setGamePeriod(n: number): Promise<void> {
+    const id = this.sessionId();
+    const game = this.currentSession()?.game;
+    if (!id || !game || n < 1 || n > game.periods.length) return;
+    await updateDoc(doc(this.firestore, 'sessions', id), {
+      'game.currentPeriod': n,
+      'game.currentJam': 1,
+    });
+  }
+
+  /** Scrim: count the jam on (or back). The score itself is untouched. */
+  async changeGameJam(delta: 1 | -1): Promise<void> {
+    const id = this.sessionId();
+    const game = this.currentSession()?.game;
+    if (!id || !game) return;
+    const next = game.currentJam + delta;
+    if (next < 1) return;
+    try {
+      await updateDoc(doc(this.firestore, 'sessions', id), { 'game.currentJam': next });
+    } catch (err) {
+      console.warn('Jam change rejected', err);
+    }
+  }
+
   async setScrimPeriod(n: number): Promise<void> {
     const id = this.sessionId();
     const scrim = this.currentSession()?.scrim;
@@ -361,6 +426,8 @@ export class SessionService {
     await updateDoc(doc(this.firestore, 'sessions', id), {
       'scrim.currentPeriod': n,
       'scrim.phase': 'live',
+      // The jam count starts again each period.
+      'scrim.periodJam': 1,
     });
     this.analyticsService.trackScrimPeriod(n);
   }

@@ -6,6 +6,7 @@ import { SessionService } from '../../core/services/session.service';
 import { ScoreControlsComponent } from './score-controls.component';
 import { BrandHeaderComponent } from '../../shared/components/brand-header.component';
 import { ScrimBoardComponent } from './scrim-board.component';
+import { GameControlsComponent, GamePeriodBarComponent } from './game-clock.component';
 
 const COLOR_MAP: Record<string, { bg: string; text: string }> = {
   blue: { bg: '#1565c0', text: '#ffffff' },
@@ -16,7 +17,14 @@ const COLOR_MAP: Record<string, { bg: string; text: string }> = {
 @Component({
   selector: 'app-scoreboard',
   imports: [
-    SessionStatusComponent,MatIconModule, ScoreControlsComponent, BrandHeaderComponent, ScrimBoardComponent],
+    SessionStatusComponent,
+    MatIconModule,
+    ScoreControlsComponent,
+    BrandHeaderComponent,
+    ScrimBoardComponent,
+    GamePeriodBarComponent,
+    GameControlsComponent,
+  ],
   template: `
     <app-brand-header [tagline]="sessionService.isScrim() ? 'intrascrim' : 'scrim'">
       <button type="button" class="icon-btn" (click)="goToRosters()" aria-label="Team rosters">
@@ -44,6 +52,7 @@ const COLOR_MAP: Record<string, { bg: string; text: string }> = {
       @if (s.scrim) {
         <app-scrim-board />
       } @else {
+        <app-game-period-bar />
         <div class="scoreboard" [class.three-team]="!!s.teams.team3">
           @if (s.teams.team3 && roomCode()) {
             <div class="room-code-pill">{{ roomCode() }}</div>
@@ -96,6 +105,7 @@ const COLOR_MAP: Record<string, { bg: string; text: string }> = {
             </div>
           }
         </div>
+        <app-game-controls />
       }
     } @else {
       <app-session-status />
@@ -122,7 +132,9 @@ const COLOR_MAP: Record<string, { bg: string; text: string }> = {
       color: var(--color-text);
       box-shadow: var(--shadow-hard);
       cursor: pointer;
-      transition: transform 0.08s ease, box-shadow 0.08s ease;
+      transition:
+        transform 0.08s ease,
+        box-shadow 0.08s ease;
 
       &:hover {
         transform: translate(1px, 1px);

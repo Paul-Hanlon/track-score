@@ -1,5 +1,6 @@
 import {
   SCRIM_SCHEDULE,
+  gameClock,
   addMinutes,
   parsePlayers,
   periodTimeLabel,
@@ -433,5 +434,35 @@ describe('jams in a row', () => {
     scrim.jamsPerTurn = 4;
     expect(jamsPerTurn(scrim)).toBe(4);
     expect(createScrim('jams', 3, scrim).jamsPerTurn).toBe(4);
+  });
+});
+
+describe('scrim (two teams) periods', () => {
+  it('starts with 2 periods of 30 minutes from 11:40, on period 1 jam 1', () => {
+    const g = gameClock();
+    expect(g.periods).toEqual([
+      { start: '11:40', minutes: 30 },
+      { start: '12:20', minutes: 30 },
+    ]);
+    expect(g.currentPeriod).toBe(1);
+    expect(g.currentJam).toBe(1);
+  });
+
+  it('keeps times the host set and follows on from them for new periods', () => {
+    const g = gameClock(2);
+    g.periods[1] = { start: '13:00', minutes: 20 };
+    const more = gameClock(3, g);
+    expect(more.periods[1]).toEqual({ start: '13:00', minutes: 20 });
+    expect(more.periods[2]).toEqual({ start: '13:30', minutes: 30 });
+  });
+
+  it('stays within 1 to 12 periods and keeps the current period in range', () => {
+    expect(gameClock(0).periods.length).toBe(1);
+    expect(gameClock(40).periods.length).toBe(12);
+    const g = { ...gameClock(3), currentPeriod: 3, currentJam: 5 };
+    const fewer = gameClock(2, g);
+    expect(fewer.currentPeriod).toBe(2);
+    expect(fewer.currentJam).toBe(1);
+    expect(gameClock(4, g).currentJam).toBe(5);
   });
 });

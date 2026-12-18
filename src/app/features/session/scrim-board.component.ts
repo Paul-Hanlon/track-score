@@ -22,10 +22,17 @@ import {
 import { ScoreControlsComponent } from './score-controls.component';
 import { ScrimResultsComponent } from './scrim-results.component';
 import { ScrimJamBarComponent } from './scrim-jam-bar.component';
+import { JamStepComponent } from './jam-step.component';
 
 @Component({
   selector: 'app-scrim-board',
-  imports: [MatIconModule, ScoreControlsComponent, ScrimResultsComponent, ScrimJamBarComponent],
+  imports: [
+    MatIconModule,
+    ScoreControlsComponent,
+    ScrimResultsComponent,
+    ScrimJamBarComponent,
+    JamStepComponent,
+  ],
   template: `
     @if (session(); as s) {
       @if (s.scrim; as scrim) {
@@ -37,6 +44,7 @@ import { ScrimJamBarComponent } from './scrim-jam-bar.component';
           @let m = sessionService.scrimMatchup()!;
           @let key = sessionService.scrimScoreKey()!;
           @let jam = scrim.currentJam ?? 1;
+          @let periodJam = scrim.periodJam ?? 1;
 
           <div class="period-bar">
             <div class="period-count" data-testid="scrim-period">
@@ -51,9 +59,7 @@ import { ScrimJamBarComponent } from './scrim-jam-bar.component';
               <span class="off-line">
                 <mat-icon>edit_note</mat-icon>
                 <span>
-                  @if (isJams()) {
-                    <b data-testid="scrim-jam">Jam {{ jam }}</b> ·
-                  }
+                  <b data-testid="scrim-jam">Jam {{ isJams() ? jam : periodJam }}</b> ·
                   {{ name(offTeam(m)) }} scoring</span
                 >
               </span>
@@ -113,8 +119,16 @@ import { ScrimJamBarComponent } from './scrim-jam-bar.component';
             }
           </div>
 
-          @if (isJams() && (sessionService.amScrimScoring() || sessionService.isHost())) {
-            <app-scrim-jam-bar />
+          @if (sessionService.amScrimScoring() || sessionService.isHost()) {
+            @if (isJams()) {
+              <app-scrim-jam-bar />
+            } @else {
+              <app-jam-step
+                [jam]="periodJam"
+                [sub]="'Period ' + n + ' · ' + name(offTeam(m)) + ' scoring'"
+                (step)="sessionService.changePeriodJam($event)"
+              />
+            }
           }
 
           @if (sessionService.isHost()) {

@@ -12,6 +12,8 @@ import { ScrimSheetComponent } from './scrim-sheet.component';
 import { ScrimInviteCardComponent } from './scrim-invite-card.component';
 import { TeamConfigComponent } from './team-config.component';
 import { ScrimRosterEditorComponent } from './scrim-roster-editor.component';
+import { GamePeriodsComponent } from './game-periods.component';
+import { periodTimeLabel } from '../../core/scrim/scrim';
 
 const COLOUR_NAMES: Record<string, string> = { blue: 'Blue', black: 'Black', white: 'White' };
 
@@ -27,6 +29,7 @@ const COLOUR_NAMES: Record<string, string> = { blue: 'Blue', black: 'Black', whi
     ScrimInviteCardComponent,
     TeamConfigComponent,
     ScrimRosterEditorComponent,
+    GamePeriodsComponent,
   ],
   template: `
     @if (session(); as s) {
@@ -57,6 +60,33 @@ const COLOUR_NAMES: Record<string, string> = { blue: 'Blue', black: 'Black', whi
           }
         </div>
 
+        <article class="panel" data-testid="poster-periods" (click)="openPeriods.set(true)">
+          <div class="panel-head">
+            <span class="kicker">Running order</span>
+            <button
+              type="button"
+              class="edit-btn"
+              (click)="openPeriods.set(true); $event.stopPropagation()"
+            >
+              <mat-icon>tune</mat-icon>
+              Edit periods
+            </button>
+          </div>
+          @if (s.game; as g) {
+            <ol class="rows">
+              @for (p of g.periods; track $index; let i = $index) {
+                <li>
+                  <span class="row-label">P{{ i + 1 }}</span>
+                  <span class="row-time">{{ timeLabel(p) || 'No time set' }}</span>
+                </li>
+              }
+            </ol>
+          } @else {
+            <p class="poster-hint">No periods yet. Tap Edit periods to add them.</p>
+          }
+          <span class="tops-note">One running score · Next jam counts each jam</span>
+        </article>
+
         <p class="poster-hint">
           Tap a team to name it, change its colour or add its players. Pick scorers in Participants
           below: anyone who's joined can score, and one person can score both teams.
@@ -64,6 +94,12 @@ const COLOUR_NAMES: Record<string, string> = { blue: 'Blue', black: 'Black', whi
 
         <app-scrim-invite-card />
       </section>
+
+      @if (openPeriods()) {
+        <app-scrim-sheet heading="Running order" (closed)="openPeriods.set(false)">
+          <app-game-periods />
+        </app-scrim-sheet>
+      }
 
       @if (open(); as t) {
         <app-scrim-sheet [heading]="label(t)" (closed)="open.set(null)">
@@ -87,6 +123,10 @@ const COLOUR_NAMES: Record<string, string> = { blue: 'Blue', black: 'Black', whi
       font-size: 1.375rem;
     }
 
+    .rows li {
+      grid-template-columns: 3.5rem 1fr;
+    }
+
     .poster-hint {
       margin: 0;
       font-size: 0.8125rem;
@@ -105,6 +145,8 @@ export class GamePosterComponent {
   private sessionService = inject(SessionService);
   session = this.sessionService.currentSession;
   open = signal<TeamKey | null>(null);
+  openPeriods = signal(false);
+  timeLabel = periodTimeLabel;
 
   teams = computed(() => {
     const s = this.session();

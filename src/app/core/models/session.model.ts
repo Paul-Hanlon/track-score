@@ -42,6 +42,8 @@ export interface Session {
   /** Absent on sessions created before room types existed (treated as standard). */
   type?: SessionType;
   scrim?: Scrim;
+  /** Scrim (two teams) periods and jam counter. */
+  game?: GameClock;
 }
 
 /**
@@ -83,6 +85,24 @@ export interface ScrimTops {
   colours: string[];
 }
 
+/** A scrim period's scheduled first whistle (HH:MM) and length in minutes. */
+export interface GamePeriod {
+  start?: string;
+  minutes?: number;
+}
+
+/**
+ * Scrim (two teams) clock: its periods, which one is on, and the jam within it. The score itself
+ * stays one running total on the teams. Absent on scrims created before periods existed.
+ */
+export interface GameClock {
+  periods: GamePeriod[];
+  /** 1-based index into `periods`. */
+  currentPeriod: number;
+  /** Jam within the current period, from 1. */
+  currentJam: number;
+}
+
 export interface Scrim {
   /** Absent on scrims created before top colours existed (white and black, swapping). */
   tops?: ScrimTops;
@@ -92,6 +112,8 @@ export interface Scrim {
   currentPeriod: number;
   /** Jams format: the jam being played, 1-based and counted across the whole scrim. */
   currentJam?: number;
+  /** Periods format: the jam being played within the current period, from 1 (a count only). */
+  periodJam?: number;
   /** Jams format: how many jams in a row the same two teams play before the next pair is up. */
   jamsPerTurn?: number;
   phase: ScrimPhase;

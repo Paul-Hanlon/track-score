@@ -307,6 +307,17 @@ test.describe('Session Flow', () => {
     await expect(hostPage.getByRole('button', { name: /Add Team 3/ })).toHaveCount(0);
     await expect(hostPage.getByRole('button', { name: 'Start scrim' })).toBeVisible();
 
+    // Two periods from 11:40 by default; the host adds a third
+    await expect(hostPage.getByTestId('poster-periods').locator('li')).toHaveCount(2);
+    await expect(hostPage.getByTestId('poster-periods')).toContainText('11:40–12:10');
+    await hostPage.getByRole('button', { name: 'Edit periods' }).click();
+    await expect(hostPage.getByTestId('game-period-count')).toHaveText('2');
+    await hostPage.getByRole('button', { name: 'More periods' }).click();
+    await expect(hostPage.getByTestId('game-period-count')).toHaveText('3');
+    await expect(hostPage.getByLabel('Period 3 first whistle')).toHaveValue('13:00');
+    await hostPage.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
+    await expect(hostPage.getByTestId('poster-periods').locator('li')).toHaveCount(3);
+
     // Tap a team to name it and change its colour
     await hostPage.getByRole('button', { name: 'Edit Team 1', exact: true }).click();
     const sheet = hostPage.getByRole('dialog');
@@ -366,8 +377,25 @@ test.describe('Session Flow', () => {
     await team2Controls.locator('button', { hasText: 'add' }).click();
     await expect(keeperPage.locator('.team-panel').nth(1).locator('.team-score')).toHaveText('2');
 
-    // Once points are on the board the lobby button goes back to the scoreboard
-    await expect(hostPage.getByRole('button', { name: 'Go to Scoreboard' })).toBeVisible();
+    // Periods and jams: the keeper counts jams, the host moves the period on
+    await expect(keeperPage.getByTestId('game-period')).toContainText('1');
+    await expect(keeperPage.getByTestId('game-period')).toContainText('/ 3');
+    await expect(keeperPage.getByTestId('game-period-time')).toHaveText('11:40–12:10');
+    await expect(keeperPage.getByTestId('game-jam')).toHaveText('Jam 1');
+    await expect(keeperPage.getByRole('button', { name: /Next: period/ })).toHaveCount(0);
+    await keeperPage.getByRole('button', { name: 'Next jam' }).click();
+    await keeperPage.getByRole('button', { name: 'Next jam' }).click();
+    await expect(keeperPage.getByTestId('game-jam')).toHaveText('Jam 3');
+    await keeperPage.getByRole('button', { name: 'Previous jam' }).click();
+    await expect(keeperPage.getByTestId('game-jam')).toHaveText('Jam 2');
+    await hostPage.getByRole('button', { name: 'Go to Scoreboard' }).click();
+    await hostPage.waitForURL(/\/session\/[^/]+$/);
+    await expect(hostPage.getByTestId('game-jam')).toHaveText('Jam 2');
+    await hostPage.getByRole('button', { name: /Next: period 2/ }).click();
+    await expect(keeperPage.getByTestId('game-period')).toContainText('2');
+    await expect(keeperPage.getByTestId('game-jam')).toHaveText('Jam 1');
+    // One running total: the score carries on into period 2
+    await expect(keeperPage.locator('.team-panel').nth(1).locator('.team-score')).toHaveText('2');
 
     await hostContext.close();
     await keeperContext.close();

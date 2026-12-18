@@ -23,6 +23,12 @@ service cloud.firestore {
 
       allow update: if request.auth != null
         && isScrimJamChange(request, resource);
+
+      allow update: if request.auth != null
+        && isScrimPeriodJamChange(request, resource);
+
+      allow update: if request.auth != null
+        && isGameJamChange(request, resource);
     }
 
     function isJoinUpdate(req, res) {
@@ -35,6 +41,7 @@ service cloud.firestore {
         && newData.status == data.status
         && newData.teams == data.teams
         && newData.get('scrim', null) == data.get('scrim', null)
+        && newData.get('game', null) == data.get('game', null)
         && newData.participants[uid].role == "viewer"
         && !(uid in data.participants);
     }
@@ -54,7 +61,8 @@ service cloud.firestore {
         && newData.status == data.status
         && newData.participants == data.participants
         && newData.roomCode == data.roomCode
-        && newData.get('scrim', null) == data.get('scrim', null);
+        && newData.get('scrim', null) == data.get('scrim', null)
+        && newData.get('game', null) == data.get('game', null);
     }
 
     // The scores entry being played: 'pN' for a period, 'jN' for a jam.
@@ -99,6 +107,41 @@ service cloud.firestore {
         && keeperIsOff(uid, scrim.keepers, scrim.scores['j' + string(cur)])
         && (next == cur + 1 || (next == cur - 1 && next >= 1))
         && jamScoresOk(scrim.scores, newData.scrim.scores, next, scrim.get('jamsPerTurn', 1));
+    }
+
+    // Periods format: the team keeping score this period counts the jams within it, one at a
+    // time, up or back (never below 1). Scores are untouched.
+    function isScrimPeriodJamChange(req, res) {
+      let uid = req.auth.uid;
+      let data = res.data;
+      let newData = req.resource.data;
+      let scrim = data.get('scrim', null);
+      let cur = scrim == null ? 0 : scrim.get('periodJam', 1);
+      let next = newData.get('scrim', {}).get('periodJam', 0);
+      return scrim != null
+        && scrim.get('format', 'periods') == 'periods'
+        && scrim.phase == 'live'
+        && newData.diff(data).affectedKeys().hasOnly(['scrim'])
+        && newData.scrim.diff(scrim).affectedKeys().hasOnly(['periodJam'])
+        && keeperIsOff(uid, scrim.keepers, scrim.scores.get('p' + string(scrim.currentPeriod), {}))
+        && (next == cur + 1 || (next == cur - 1 && next >= 1));
+    }
+
+    // Scrim (two teams): any score keeper counts the jams in the period, one at a time.
+    function isGameJamChange(req, res) {
+      let uid = req.auth.uid;
+      let data = res.data;
+      let newData = req.resource.data;
+      let game = data.get('game', null);
+      let cur = game == null ? 0 : game.currentJam;
+      let next = newData.get('game', {}).get('currentJam', 0);
+      return game != null
+        && newData.diff(data).affectedKeys().hasOnly(['game'])
+        && newData.game.diff(game).affectedKeys().hasOnly(['currentJam'])
+        && (data.teams.team1.scoreKeeperUid == uid
+            || data.teams.team2.scoreKeeperUid == uid
+            || ('team3' in data.teams && data.teams.team3.scoreKeeperUid == uid))
+        && (next == cur + 1 || (next == cur - 1 && next >= 1));
     }
 
     function jamScoresOk(oldS, newS, n, perTurn) {

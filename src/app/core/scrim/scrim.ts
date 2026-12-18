@@ -7,6 +7,8 @@ import {
   ScrimTops,
   Session,
   TeamKey,
+  GameClock,
+  GamePeriod,
 } from '../models/session.model';
 
 export const SCRIM_TEAMS: TeamKey[] = ['team1', 'team2', 'team3'];
@@ -223,6 +225,32 @@ export function defaultTimings(
     out.push({ start: prev ? addMinutes(prev.start, prev.minutes + gap) : '11:40', minutes });
   }
   return out;
+}
+
+/** Scrim (two teams): 2 periods by default, 30 minutes each with a 10-minute break, from 11:40. */
+export const DEFAULT_GAME_PERIODS = 2;
+
+/** A scrim clock with `count` periods. Times already set for periods that remain are kept. */
+export function gameClock(count: number = DEFAULT_GAME_PERIODS, previous?: GameClock): GameClock {
+  const n = Math.max(MIN_SCRIM_PERIODS, Math.min(MAX_SCRIM_PERIODS, Math.round(count)));
+  const defaults = defaultTimings('jams', n);
+  const periods: GamePeriod[] = defaults.map((d, i) => {
+    const kept = previous?.periods[i];
+    return kept?.start ? { start: kept.start, minutes: kept.minutes ?? d.minutes } : d;
+  });
+  // New periods follow on from the last kept one.
+  for (let i = 1; i < n; i++) {
+    if (previous?.periods[i]?.start) continue;
+    const prev = periods[i - 1];
+    if (prev.start && prev.minutes)
+      periods[i] = { start: addMinutes(prev.start, prev.minutes + 10), minutes: 30 };
+  }
+  const currentPeriod = Math.min(previous?.currentPeriod ?? 1, n);
+  return {
+    periods,
+    currentPeriod,
+    currentJam: currentPeriod === previous?.currentPeriod ? (previous?.currentJam ?? 1) : 1,
+  };
 }
 
 /**
