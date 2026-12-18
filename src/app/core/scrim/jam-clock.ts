@@ -231,9 +231,12 @@ export function pausePenalties(
 ): Record<string, Penalty> {
   const out: Record<string, Penalty> = {};
   for (const [id, p] of Object.entries(penalties)) {
-    out[id] = pause
-      ? { ...p, servedMs: served(p, null, now), since: now, paused: true }
-      : { ...p, since: now, paused: false };
+    // Only change the ones that need it: restarting a running clock would lose its time.
+    if (!!p.paused === pause) out[id] = p;
+    else
+      out[id] = pause
+        ? { ...p, servedMs: served(p, null, now), since: now, paused: true }
+        : { ...p, since: now, paused: false };
   }
   return out;
 }

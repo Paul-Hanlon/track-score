@@ -3,6 +3,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { CrewService } from '../../core/services/crew.service';
 import { formatClock } from '../../core/scrim/jam-clock';
 import { ClockSettingsComponent } from './clock-settings.component';
+import { buzz, keepScreenAwake } from '../../shared/device';
 
 type Tap = 'start' | 'end' | 'resume' | 'pause' | 'restart30' | 'restart10';
 
@@ -131,11 +132,6 @@ export class JamTimerPadComponent {
   settingsOpen = signal(false);
   fmt = formatClock;
 
-  private wakeLock: { release(): Promise<void> } | null = null;
-  private onVisible = () => {
-    if (document.visibilityState === 'visible') void this.keepAwake();
-  };
-
   /** 'warning' for the lineup's last 5 s, 'out' when jam time ran out, else the phase. */
   private moment = computed(() => {
     const v = this.crew.view();
@@ -156,13 +152,9 @@ export class JamTimerPadComponent {
       if (m === 'lineup' && last === 'jam') this.buzz([400]);
       last = m;
     });
+    const awake = keepScreenAwake(inject(DestroyRef), () => this.crew.amJamTimer());
     effect(() => {
-      if (this.crew.amJamTimer()) void this.keepAwake();
-    });
-    document.addEventListener('visibilitychange', this.onVisible);
-    inject(DestroyRef).onDestroy(() => {
-      document.removeEventListener('visibilitychange', this.onVisible);
-      void this.wakeLock?.release().catch(() => undefined);
+      if (this.crew.amJamTimer()) awake();
     });
   }
 
@@ -176,22 +168,6 @@ export class JamTimerPadComponent {
   }
 
   private buzz(pattern: number[]): void {
-    // Android buzzes; iPhone browsers have no vibration, so this does nothing there.
-    navigator.vibrate?.(pattern);
-  }
-
-  /** Stop the screen going to sleep mid-jam (needs a recent browser; ignored otherwise). */
-  private async keepAwake(): Promise<void> {
-    const wl = (
-      navigator as Navigator & {
-        wakeLock?: { request(type: 'screen'): Promise<{ release(): Promise<void> }> };
-      }
-    ).wakeLock;
-    if (!wl || document.visibilityState !== 'visible') return;
-    try {
-      this.wakeLock = await wl.request('screen');
-    } catch {
-      // Not allowed right now (e.g. battery saver); the clock still works.
-    }
+    buzz(pattern);
   }
 }

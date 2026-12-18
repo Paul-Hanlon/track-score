@@ -69,7 +69,9 @@ test('crew: volunteers approved, jam timer runs the clock, penalties pause betwe
   await timer.getByRole('button', { name: 'Start jam 1' }).click();
   await expect(host.getByTestId('clock-label')).toHaveText('Jam 1');
   await expect(host.getByTestId('game-jam')).toHaveText('Jam 1');
-  await pens.getByRole('button', { name: /Penalty box/ }).click();
+  // The tracker's scoreboard is the penalty box, no sheet to open
+  await expect(pens.getByTestId('penalty-pad')).toBeVisible();
+  await expect(pens.getByRole('button', { name: /Penalty box/ })).toHaveCount(0);
   await pens.getByRole('button', { name: '#12 Jane Smith', exact: true }).click();
   const penalty = pens.getByTestId('penalty');
   await expect(penalty).toContainText('Jane Smith');
@@ -79,6 +81,7 @@ test('crew: volunteers approved, jam timer runs the clock, penalties pause betwe
   await timer.getByRole('button', { name: 'End jam' }).click();
   await expect(timer.getByTestId('clock-label')).toHaveText('Lineup · jam 1 over');
   await expect(host.getByTestId('game-jam')).toHaveText('Jam 1');
+  await expect(pens.getByTestId('box-status')).toHaveText('Between jams · penalty clocks paused');
   const frozen = await penalty.locator('.left').textContent();
   await pens.waitForTimeout(2_000);
   await expect(penalty.locator('.left')).toHaveText(frozen!);
@@ -107,7 +110,10 @@ test('crew: volunteers approved, jam timer runs the clock, penalties pause betwe
   await expect(timer.getByTestId('clock-label')).toHaveText('Waiting for jam 1');
 
   // Released early (or a mistake): gone from the box
+  // Cancelling takes two taps, so a slip doesn't let a skater out
   await pens.getByRole('button', { name: 'Cancel #12 Jane Smith' }).click();
+  await expect(penalty).toHaveCount(1);
+  await pens.getByRole('button', { name: 'Confirm cancel #12 Jane Smith' }).click();
   await expect(penalty).toHaveCount(0);
 });
 
@@ -140,9 +146,7 @@ test('penalty box without a jam timer: one tracker per team, one pause for the w
   await host.getByRole('button', { name: 'Approve Sam Sin' }).click();
 
   // Pat watches Team 2, Sam watches Team 1
-  await pat.getByRole('button', { name: /Penalty box/ }).click();
   await pat.getByRole('button', { name: 'Team 1', exact: true }).click();
-  await sam.getByRole('button', { name: /Penalty box/ }).click();
   await sam.getByRole('button', { name: 'Team 2', exact: true }).click();
   await expect(pat.getByRole('button', { name: /Jane Smith/ })).toHaveCount(0);
   await expect(sam.getByRole('button', { name: /Nova Rush/ })).toHaveCount(0);

@@ -106,7 +106,10 @@ export class RoleRequestsComponent {
             </button>
           }
         }
-        @if (crew.amPenaltyTracker() || (sessions.isHost() && penaltyCount() > 0)) {
+        @if (
+          (crew.amPenaltyTracker() && crew.amJamTimer()) ||
+          (sessions.isHost() && !crew.amPenaltyTracker() && penaltyCount() > 0)
+        ) {
           <button type="button" class="pill pill-ink" (click)="open.set('box')">
             <mat-icon>timer</mat-icon> Penalty box ({{ penaltyCount() }})
           </button>
