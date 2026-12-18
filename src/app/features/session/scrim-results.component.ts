@@ -1,8 +1,16 @@
 import { Component, OnDestroy, computed, inject, signal } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { SessionService } from '../../core/services/session.service';
-import { TeamKey } from '../../core/models/session.model';
-import { Standing, computeScrimResults, ordinal, scrimTeamName } from '../../core/scrim/scrim';
+import { Matchup, TeamKey } from '../../core/models/session.model';
+import {
+  Standing,
+  TopColour,
+  computeScrimResults,
+  ordinal,
+  scrimTeamName,
+  scrimTops,
+  topFor,
+} from '../../core/scrim/scrim';
 import { SocialImage, generateScrimSocials } from '../../core/scrim/scrim-socials';
 import { ScrimSocialsPanelComponent } from './scrim-socials-panel.component';
 
@@ -115,13 +123,13 @@ import { ScrimSocialsPanelComponent } from './scrim-socials-panel.component';
               <li>
                 <span class="pn">{{ r.unit === 'jam' ? 'J' : 'P' }}{{ p.n }}</span>
                 <span class="pt" [class.lead]="p.winner === p.teams[0]">
-                  <span class="dot" [class.dot-black]="p.white !== p.teams[0]"></span
+                  <span class="dot" [style.background]="topOf(p, p.teams[0]).hex"></span
                   >{{ name(p.teams[0]) }}
                 </span>
                 <span class="ps">{{ p.scores[0] }} – {{ p.scores[1] }}</span>
                 <span class="pt right" [class.lead]="p.winner === p.teams[1]">
                   {{ name(p.teams[1])
-                  }}<span class="dot" [class.dot-black]="p.white !== p.teams[1]"></span>
+                  }}<span class="dot" [style.background]="topOf(p, p.teams[1]).hex"></span>
                 </span>
               </li>
             }
@@ -422,10 +430,6 @@ import { ScrimSocialsPanelComponent } from './scrim-socials-panel.component';
       background: #fafafa;
     }
 
-    .dot-black {
-      background: #212121;
-    }
-
     .actions {
       display: flex;
       flex-wrap: wrap;
@@ -450,6 +454,12 @@ export class ScrimResultsComponent implements OnDestroy {
   });
 
   lastPeriod = computed(() => this.sessionService.currentSession()?.scrim?.periods.length ?? 0);
+
+  private tops = computed(() => scrimTops(this.sessionService.currentSession()?.scrim));
+
+  topOf(m: Matchup, team: TeamKey): TopColour {
+    return topFor(this.tops(), m, team);
+  }
 
   name(team: TeamKey): string {
     const s = this.sessionService.currentSession();

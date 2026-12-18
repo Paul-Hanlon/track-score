@@ -52,11 +52,11 @@ export interface Session {
  */
 export type ScrimFormat = 'periods' | 'jams';
 
-/** Two teams playing each other, and which of them wears white. */
+/** Two teams playing each other, and which of them wears the first (white) top. */
 export interface Matchup {
   /** The two playing teams, in the order they are announced (left/top first). */
   teams: [TeamKey, TeamKey];
-  /** Which of the two playing teams wears white; the other wears black. */
+  /** Which team wears the first top (white by default); the other wears the second. */
   white: TeamKey;
 }
 
@@ -73,7 +73,19 @@ export interface ScrimPeriod {
   minutes?: number;
 }
 
+/**
+ * Scrim tops. With 2 colours, teams swap between them through the running order
+ * (`colours[0]` is worn by the matchup's `white` team). With 3, each team keeps its own top:
+ * `colours[i]` for team A, B, C. Colours are keys of TOP_COLOURS in scrim.ts.
+ */
+export interface ScrimTops {
+  count: 2 | 3;
+  colours: string[];
+}
+
 export interface Scrim {
+  /** Absent on scrims created before top colours existed (white and black, swapping). */
+  tops?: ScrimTops;
   /** Absent on scrims created before formats existed (treated as `periods`). */
   format?: ScrimFormat;
   /** 1-based index into `periods`. */

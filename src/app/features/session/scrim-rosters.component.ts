@@ -91,8 +91,8 @@ import { BrandHeaderComponent } from '../../shared/components/brand-header.compo
                           <span class="time"></span>
                           @if (g.playing) {
                             <span class="what">
-                              <span class="jersey-dot" [class.black]="g.jersey === 'black'"></span>
-                              {{ g.jersey === 'white' ? 'White' : 'Black' }} v
+                              <span class="jersey-dot" [style.background]="g.top!.hex"></span>
+                              {{ g.top!.name }} v
                               {{ name(g.opponent!) }}
                             </span>
                           } @else {
@@ -119,8 +119,8 @@ import { BrandHeaderComponent } from '../../shared/components/brand-header.compo
                           <span class="time">{{ g.period.start ?? '' }}</span>
                           @if (g.playing) {
                             <span class="what">
-                              <span class="jersey-dot" [class.black]="g.jersey === 'black'"></span>
-                              {{ g.jersey === 'white' ? 'White' : 'Black' }} v
+                              <span class="jersey-dot" [style.background]="g.top!.hex"></span>
+                              {{ g.top!.name }} v
                               {{ name(g.opponent!) }}
                             </span>
                           } @else {
@@ -352,11 +352,6 @@ import { BrandHeaderComponent } from '../../shared/components/brand-header.compo
       height: 12px;
       border-radius: 50%;
       border: 1.5px solid var(--color-border-strong);
-      background: #fafafa;
-
-      &.black {
-        background: #212121;
-      }
     }
 
     .players {
@@ -459,7 +454,10 @@ export class ScrimRostersComponent implements OnInit, OnDestroy {
     return !!scrim && scrimFormat(scrim) === 'jams';
   });
 
-  jamCycle = teamJamCycle;
+  jamCycle(team: TeamKey) {
+    const scrim = this.session()?.scrim;
+    return scrim ? teamJamCycle(scrim, team) : [];
+  }
 
   periodTimes = computed(() =>
     (this.session()?.scrim?.periods ?? []).map(periodTimeLabel).filter(Boolean).join(', '),

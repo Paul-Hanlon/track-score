@@ -1,10 +1,9 @@
 import { Component, computed, inject } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { SessionService } from '../../core/services/session.service';
-import { ScrimPeriod, TeamKey } from '../../core/models/session.model';
+import { Matchup, ScrimPeriod, TeamKey } from '../../core/models/session.model';
 import {
   addMinutes,
-  jerseyOf,
   nextOffJam,
   offTeam,
   periodMatchup,
@@ -15,6 +14,9 @@ import {
   scoringPeriodsFor,
   scrimFormat,
   scrimTeamName,
+  scrimTops,
+  topFor,
+  TopColour,
 } from '../../core/scrim/scrim';
 import { ScoreControlsComponent } from './score-controls.component';
 import { ScrimResultsComponent } from './scrim-results.component';
@@ -90,8 +92,9 @@ import { ScrimJamBarComponent } from './scrim-jam-bar.component';
 
           <div class="scrim-board">
             @for (team of m.teams; track team; let first = $first) {
-              <div class="team-panel" [class.jersey-black]="jersey(m, team) === 'black'">
-                <span class="jersey-tag">{{ jersey(m, team) }}</span>
+              @let top = topOf(m, team);
+              <div class="team-panel" [style.background]="top.hex" [style.color]="top.ink">
+                <span class="jersey-tag">{{ top.name }}</span>
                 <div class="team-name">{{ name(team) }}</div>
                 <div class="team-score">{{ score(key, team) }}</div>
                 @if (isJams()) {
@@ -292,11 +295,6 @@ import { ScrimJamBarComponent } from './scrim-jam-bar.component';
       overflow: hidden;
     }
 
-    .team-panel.jersey-black {
-      background: #212121;
-      color: #ffffff;
-    }
-
     .jersey-tag {
       position: absolute;
       top: 10px;
@@ -412,9 +410,14 @@ export class ScrimBoardComponent {
 
   offTeam = offTeam;
   timeLabel = periodTimeLabel;
-  jersey = jerseyOf;
   matchup = periodMatchup;
   nextJamDuty = nextOffJam;
+
+  private tops = computed(() => scrimTops(this.session()?.scrim));
+
+  topOf(m: Matchup, team: TeamKey): TopColour {
+    return topFor(this.tops(), m, team);
+  }
 
   isJams = computed(() => {
     const scrim = this.session()?.scrim;

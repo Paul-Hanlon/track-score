@@ -20,6 +20,10 @@ import {
   playedJams,
   scrimHasScores,
   teamJamCycle,
+  scrimTops,
+  topFor,
+  withColour,
+  withCount,
 } from './scrim';
 import { Scrim, TeamKey } from '../models/session.model';
 
@@ -101,7 +105,7 @@ describe('scrim schedule', () => {
   it("lays out a team's day in order", () => {
     const order = teamRunningOrder(createScrim(), 'team1');
     expect(
-      order.map((o) => (o.playing ? `${o.n}:${o.opponent}:${o.jersey}` : `${o.n}:off`)),
+      order.map((o) => (o.playing ? `${o.n}:${o.opponent}:${o.top!.key}` : `${o.n}:off`)),
     ).toEqual([
       '1:team2:white',
       '2:off',
@@ -256,14 +260,9 @@ describe('jams format', () => {
     expect(nextOffJam(1, 'team1')).toBe(2);
     expect(nextOffJam(2, 'team1')).toBe(5);
     expect(nextOffJam(0, 'team3')).toBe(1);
-    expect(teamJamCycle('team1').map((g) => (g.playing ? g.jersey : 'off'))).toEqual([
-      'white',
-      'off',
-      'black',
-      'black',
-      'off',
-      'white',
-    ]);
+    expect(
+      teamJamCycle(createScrim('jams'), 'team1').map((g) => (g.playing ? g.top!.key : 'off')),
+    ).toEqual(['white', 'off', 'black', 'black', 'off', 'white']);
   });
 
   it('totals jams by matchup and ignores an unplayed last jam', () => {
@@ -296,5 +295,56 @@ describe('jams format', () => {
     expect(byTeam['team2']).toMatchObject({ pointsFor: 3, won: 0, lost: 2, tied: 2 });
     expect(byTeam['team3']).toMatchObject({ pointsFor: 6, won: 2, lost: 1, tied: 1 });
     expect(r.standings[0].team).toBe('team1');
+  });
+});
+
+describe('top colours', () => {
+  it('defaults to white and black, swapping through the running order', () => {
+    const scrim = createScrim();
+    const tops = scrimTops(scrim);
+    expect(tops).toEqual({ count: 2, colours: ['white', 'black'] });
+    expect(topFor(tops, jamMatchup(1), 'team1').name).toBe('White');
+    expect(topFor(tops, jamMatchup(4), 'team1').name).toBe('Black');
+  });
+
+  it('lets two chosen colours stand in for white and black', () => {
+    const tops = withColour(withColour(scrimTops(null), 0, 'red'), 1, 'blue');
+    expect(tops.colours).toEqual(['red', 'blue']);
+    expect(topFor(tops, jamMatchup(1), 'team1').name).toBe('Red');
+    expect(topFor(tops, jamMatchup(1), 'team2').name).toBe('Blue');
+  });
+
+  it('swaps when a colour already in use is picked for another slot', () => {
+    const tops = withColour({ count: 3, colours: ['white', 'black', 'red'] }, 2, 'white');
+    expect(tops.colours).toEqual(['red', 'black', 'white']);
+  });
+
+  it('gives each team its own fixed top with three colours', () => {
+    const tops = withCount(scrimTops(null), 3);
+    expect(tops).toEqual({ count: 3, colours: ['white', 'black', 'red'] });
+    for (const n of [1, 3, 4, 6, 7]) expect(topFor(tops, jamMatchup(n), 'team1').key).toBe('white');
+    expect(topFor(tops, jamMatchup(2), 'team3').key).toBe('red');
+    expect(withCount(tops, 2).colours).toEqual(['white', 'black']);
+    const scrim = createScrim('jams');
+    scrim.tops = tops;
+    expect(
+      teamJamCycle(scrim, 'team3')
+        .filter((g) => g.playing)
+        .map((g) => g.top!.key),
+    ).toEqual(['red', 'red', 'red', 'red']);
+  });
+
+  it('repairs bad or missing settings', () => {
+    const scrim = createScrim();
+    scrim.tops = { count: 3, colours: ['white', 'white', 'mauve'] };
+    expect(scrimTops(scrim)).toEqual({ count: 3, colours: ['white', 'black', 'red'] });
+    scrim.tops = { count: 7 as 3, colours: [] };
+    expect(scrimTops(scrim)).toEqual({ count: 2, colours: ['white', 'black'] });
+  });
+
+  it('keeps the tops when the running order changes', () => {
+    const before = createScrim();
+    before.tops = { count: 3, colours: ['red', 'blue', 'green'] };
+    expect(createScrim('jams', 3, before).tops).toEqual(before.tops);
   });
 });

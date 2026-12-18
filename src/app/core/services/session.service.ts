@@ -25,6 +25,7 @@ import {
   SavedSession,
   SessionType,
   ScrimFormat,
+  ScrimTops,
 } from '../models/session.model';
 import {
   SCRIM_TEAMS,
@@ -283,6 +284,13 @@ export class SessionService {
     await updateDoc(doc(this.firestore, 'sessions', id), {
       scrim: createScrim(format, count, scrim),
     });
+  }
+
+  /** Host sets how many top colours there are and which. Display only, so allowed any time. */
+  async setScrimTops(tops: ScrimTops): Promise<void> {
+    const id = this.sessionId();
+    if (!id || !this.currentSession()?.scrim) return;
+    await updateDoc(doc(this.firestore, 'sessions', id), { 'scrim.tops': tops });
   }
 
   /**

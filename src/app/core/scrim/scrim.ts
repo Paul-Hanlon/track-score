@@ -4,6 +4,7 @@ import {
   Scrim,
   ScrimFormat,
   ScrimPeriod,
+  ScrimTops,
   Session,
   TeamKey,
 } from '../models/session.model';
@@ -43,6 +44,74 @@ export const SCRIM_TIMINGS: { start: string; minutes: number }[] = [
   { start: '13:15', minutes: 15 },
   { start: '13:35', minutes: 15 },
 ];
+
+export interface TopColour {
+  key: string;
+  name: string;
+  /** Fill colour of the top. */
+  hex: string;
+  /** Text colour that reads on it. */
+  ink: string;
+}
+
+/** Top colours the host can pick from. */
+export const TOP_COLOURS: TopColour[] = [
+  { key: 'white', name: 'White', hex: '#fafafa', ink: '#212121' },
+  { key: 'black', name: 'Black', hex: '#212121', ink: '#ffffff' },
+  { key: 'red', name: 'Red', hex: '#d32f2f', ink: '#ffffff' },
+  { key: 'blue', name: 'Blue', hex: '#1e63c8', ink: '#ffffff' },
+  { key: 'navy', name: 'Navy', hex: '#1a237e', ink: '#ffffff' },
+  { key: 'green', name: 'Green', hex: '#2e7d32', ink: '#ffffff' },
+  { key: 'teal', name: 'Teal', hex: '#00897b', ink: '#ffffff' },
+  { key: 'yellow', name: 'Yellow', hex: '#fdd835', ink: '#212121' },
+  { key: 'orange', name: 'Orange', hex: '#ef6c00', ink: '#ffffff' },
+  { key: 'pink', name: 'Pink', hex: '#ec407a', ink: '#ffffff' },
+  { key: 'purple', name: 'Purple', hex: '#6a1b9a', ink: '#ffffff' },
+  { key: 'grey', name: 'Grey', hex: '#9e9e9e', ink: '#212121' },
+];
+
+export const DEFAULT_TOPS: ScrimTops = { count: 2, colours: ['white', 'black'] };
+
+export function topColour(key: string): TopColour {
+  return TOP_COLOURS.find((c) => c.key === key) ?? TOP_COLOURS[0];
+}
+
+/** The scrim's tops, made safe: 2 or 3 distinct known colours (white and black if unset). */
+export function scrimTops(scrim: Scrim | null | undefined): ScrimTops {
+  const t = scrim?.tops;
+  if (!t || (t.count !== 2 && t.count !== 3)) return DEFAULT_TOPS;
+  const known = (t.colours ?? []).filter(
+    (k, i, all) => TOP_COLOURS.some((c) => c.key === k) && all.indexOf(k) === i,
+  );
+  return known.length >= t.count
+    ? { count: t.count, colours: known.slice(0, t.count) }
+    : withCount(DEFAULT_TOPS, t.count);
+}
+
+/** Changes the number of top colours, keeping the ones already picked. */
+export function withCount(tops: ScrimTops, count: 2 | 3): ScrimTops {
+  const colours = tops.colours.slice(0, count);
+  for (const pref of ['white', 'black', 'red', ...TOP_COLOURS.map((c) => c.key)]) {
+    if (colours.length >= count) break;
+    if (!colours.includes(pref)) colours.push(pref);
+  }
+  return { count, colours };
+}
+
+/** Picks a colour for one slot; if another slot already has it, the two swap. */
+export function withColour(tops: ScrimTops, slot: number, key: string): ScrimTops {
+  const colours = [...tops.colours];
+  const other = colours.indexOf(key);
+  if (other !== -1 && other !== slot) colours[other] = colours[slot];
+  colours[slot] = key;
+  return { count: tops.count, colours };
+}
+
+/** The top a team wears in a matchup. */
+export function topFor(tops: ScrimTops, m: Matchup, team: TeamKey): TopColour {
+  if (tops.count === 3) return topColour(tops.colours[SCRIM_TEAMS.indexOf(team)]);
+  return topColour(tops.colours[m.white === team ? 0 : 1]);
+}
 
 /** Display name for a scrim team: its given name, else "Team A/B/C". */
 export function scrimTeamName(session: Session, team: TeamKey): string {
@@ -162,6 +231,7 @@ export function createScrim(
     periods,
     scores,
     keepers: previous?.keepers ?? { team1: [], team2: [], team3: [] },
+    ...(previous?.tops ? { tops: previous.tops } : {}),
   };
 }
 
@@ -213,7 +283,7 @@ export interface TeamPeriodView {
   period: ScrimPeriod;
   playing: boolean;
   opponent: TeamKey | null;
-  jersey: 'white' | 'black' | null;
+  top: TopColour | null;
 }
 
 /** A team's view of the running order (periods format): every period, playing or scoring. */
@@ -226,30 +296,27 @@ export function teamRunningOrder(scrim: Scrim, team: TeamKey): TeamPeriodView[] 
       period,
       playing,
       opponent: playing ? m.teams.find((t) => t !== team)! : null,
-      jersey: playing ? jerseyOf(m, team) : null,
+      top: playing ? topFor(scrimTops(scrim), m, team) : null,
     };
   });
 }
 
 /** Jams format: a team's part in one turn of the six-jam rotation (jams 1–6). */
-export function teamJamCycle(team: TeamKey): Omit<TeamPeriodView, 'period'>[] {
+export function teamJamCycle(scrim: Scrim, team: TeamKey): Omit<TeamPeriodView, 'period'>[] {
+  const tops = scrimTops(scrim);
   return SCRIM_SCHEDULE.map((m, i) => {
     const playing = m.teams.includes(team);
     return {
       n: i + 1,
       playing,
       opponent: playing ? m.teams.find((t) => t !== team)! : null,
-      jersey: playing ? jerseyOf(m, team) : null,
+      top: playing ? topFor(tops, m, team) : null,
     };
   });
 }
 
 export function offTeam(m: Matchup): TeamKey {
   return SCRIM_TEAMS.find((t) => !m.teams.includes(t))!;
-}
-
-export function jerseyOf(m: Matchup, team: TeamKey): 'white' | 'black' {
-  return m.white === team ? 'white' : 'black';
 }
 
 /** The team a participant keeps score for, or null if they are not a scrim keeper. */

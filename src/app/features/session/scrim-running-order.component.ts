@@ -1,7 +1,7 @@
 import { Component, computed, inject } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { SessionService } from '../../core/services/session.service';
-import { ScrimFormat, TeamKey } from '../../core/models/session.model';
+import { Matchup, ScrimFormat, TeamKey } from '../../core/models/session.model';
 import {
   DEFAULT_SCRIM_PERIODS,
   MAX_SCRIM_PERIODS,
@@ -14,6 +14,9 @@ import {
   scrimFormat,
   scrimHasScores,
   scrimTeamName,
+  scrimTops,
+  topFor,
+  TopColour,
 } from '../../core/scrim/scrim';
 
 /**
@@ -103,7 +106,7 @@ import {
                         <span class="v">v</span>
                       }
                       <span class="side">
-                        <span class="jersey-dot" [class.black]="m.white !== t"></span
+                        <span class="jersey-dot" [style.background]="topOf(m, t).hex"></span
                         >{{ teamName(t) }}
                       </span>
                     }
@@ -127,7 +130,7 @@ import {
                       <span class="v">v</span>
                     }
                     <span class="side">
-                      <span class="jersey-dot" [class.black]="m.white !== t"></span
+                      <span class="jersey-dot" [style.background]="topOf(m, t).hex"></span
                       >{{ teamName(t) }}
                     </span>
                   }
@@ -360,11 +363,6 @@ import {
       height: 12px;
       border-radius: 50%;
       border: 1.5px solid var(--color-border-strong);
-      background: #fafafa;
-
-      &.black {
-        background: #212121;
-      }
     }
   `,
 })
@@ -389,6 +387,12 @@ export class ScrimRunningOrderComponent {
   matchup = periodMatchup;
   off = offTeam;
   timeLabel = periodTimeLabel;
+
+  private tops = computed(() => scrimTops(this.scrim()));
+
+  topOf(m: Matchup, team: TeamKey): TopColour {
+    return topFor(this.tops(), m, team);
+  }
 
   teamName(team: TeamKey): string {
     const s = this.session();

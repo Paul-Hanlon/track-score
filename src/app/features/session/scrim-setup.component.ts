@@ -13,6 +13,7 @@ import {
 import { TeamConfigComponent } from './team-config.component';
 import { ScrimRosterEditorComponent } from './scrim-roster-editor.component';
 import { ScrimRunningOrderComponent } from './scrim-running-order.component';
+import { ScrimTopsComponent } from './scrim-tops.component';
 
 /** Lobby section for a scrim: running order, team names, rosters and each team's scorers. */
 @Component({
@@ -22,11 +23,13 @@ import { ScrimRunningOrderComponent } from './scrim-running-order.component';
     TeamConfigComponent,
     ScrimRosterEditorComponent,
     ScrimRunningOrderComponent,
+    ScrimTopsComponent,
   ],
   template: `
     @if (session(); as s) {
       @if (s.scrim; as scrim) {
         <app-scrim-running-order />
+        <app-scrim-tops />
 
         <div class="teams-row">
           @for (t of scrimTeams; track t) {

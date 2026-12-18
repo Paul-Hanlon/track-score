@@ -1,5 +1,14 @@
 import { Session, TeamKey } from '../models/session.model';
-import { SCRIM_LETTERS, ScrimResults, computeScrimResults, ordinal, scrimTeamName } from './scrim';
+import {
+  SCRIM_LETTERS,
+  ScrimResults,
+  TopColour,
+  computeScrimResults,
+  ordinal,
+  scrimTeamName,
+  scrimTops,
+  topFor,
+} from './scrim';
 
 /** Instagram portrait feed size (4:5). */
 export const SOCIAL_W = 1080;
@@ -106,6 +115,7 @@ export function drawTeamCard(
   });
 
   // Periods played, or (jams format) the head-to-head against each opponent
+  const tops = scrimTops(session.scrim);
   const jams = results.unit === 'jam';
   const rows = jams
     ? results.headToHead
@@ -114,7 +124,7 @@ export function drawTeamCard(
           const me = h.teams.indexOf(team);
           return {
             label: `${h.bouts.length} jams`,
-            white: null as boolean | null,
+            top: null as TopColour | null,
             opp: h.teams[1 - me],
             mine: h.points[me],
             theirs: h.points[1 - me],
@@ -127,7 +137,7 @@ export function drawTeamCard(
           const me = p.teams.indexOf(team);
           return {
             label: `P${p.n}`,
-            white: p.white === team,
+            top: topFor(tops, p, team) as TopColour | null,
             opp: p.teams[1 - me],
             mine: p.scores[me],
             theirs: p.scores[1 - me],
@@ -150,10 +160,10 @@ export function drawTeamCard(
     ctx.fillStyle = C.muted;
     ctx.font = `700 ${Math.round(26 * k)}px ${MONO}`;
     ctx.fillText(r.label, M + 24, mid);
-    if (r.white !== null) {
+    if (r.top !== null) {
       ctx.beginPath();
       ctx.arc(M + 112, top + rowH / 2, 13 * k, 0, Math.PI * 2);
-      ctx.fillStyle = r.white ? C.white : C.navy;
+      ctx.fillStyle = r.top.hex;
       ctx.fill();
       ctx.lineWidth = 3;
       ctx.strokeStyle = C.navy;
