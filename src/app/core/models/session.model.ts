@@ -44,6 +44,66 @@ export interface Session {
   scrim?: Scrim;
   /** Scrim (two teams) periods and jam counter. */
   game?: GameClock;
+  /** Officials the host has appointed beyond scorers. */
+  crew?: Crew;
+  /** People offering to take a role, waiting for the host. Keyed by uid. */
+  requests?: Record<string, RoleRequest>;
+  /** The jam timer's clock, shared by every phone. Present once a jam timer is appointed. */
+  clock?: JamClock;
+  /** Players in the penalty box, keyed by a random id. */
+  penalties?: Record<string, Penalty>;
+}
+
+export type CrewRole = 'scorer' | 'jamTimer' | 'penalties';
+
+export interface RoleRequest {
+  role: CrewRole;
+  /** For scorers: the team they offer to score for ('all' = every team, Scrim only). */
+  team?: TeamKey | 'all';
+}
+
+export interface Crew {
+  jamTimer?: string | null;
+  /** Penalty trackers' uids. */
+  penalties?: string[];
+}
+
+export type ClockPhase = 'idle' | 'jam' | 'lineup' | 'paused';
+
+/**
+ * Times are epoch milliseconds from the device that wrote them, so every phone can work out
+ * what the clock shows now.
+ */
+export interface JamClock {
+  phase: ClockPhase;
+  /** Counts jams started under this clock; penalties remember the jam they were counted to. */
+  seq: number;
+  jamMs: number;
+  lineupMs: number;
+  penaltyMs: number;
+  /** When the current (or last) jam started. Its clock runs until jamStart + jamMs. */
+  jamStart: number | null;
+  /** Set when the jam timer ended the jam early: they can go back into it until it would end. */
+  endedAt: number | null;
+  /** When the lineup countdown started, and from how many ms. */
+  lineupStart: number | null;
+  lineupFrom: number;
+  /** Lineup time left when paused. */
+  pausedLeft: number | null;
+  /** True once the jam number on show has been played, so the next start moves it on. */
+  used: boolean;
+}
+
+export interface Penalty {
+  team: TeamKey;
+  player: string;
+  /** Penalty time already served (ms) up to `since`. */
+  servedMs: number;
+  /** Counting from here (epoch ms); with a jam clock only jam time counts. */
+  since: number;
+  /** The clock's seq when `since` was set. */
+  seq: number;
+  startedBy: string;
 }
 
 /**

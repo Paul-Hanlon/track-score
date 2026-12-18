@@ -23,6 +23,8 @@ import { ScoreControlsComponent } from './score-controls.component';
 import { ScrimResultsComponent } from './scrim-results.component';
 import { ScrimJamBarComponent } from './scrim-jam-bar.component';
 import { JamStepComponent } from './jam-step.component';
+import { JamClockComponent } from './jam-clock.component';
+import { CrewService } from '../../core/services/crew.service';
 
 @Component({
   selector: 'app-scrim-board',
@@ -32,6 +34,7 @@ import { JamStepComponent } from './jam-step.component';
     ScrimResultsComponent,
     ScrimJamBarComponent,
     JamStepComponent,
+    JamClockComponent,
   ],
   template: `
     @if (session(); as s) {
@@ -66,6 +69,8 @@ import { JamStepComponent } from './jam-step.component';
             </div>
             <div class="room-code-tag">{{ s.roomCode }}</div>
           </div>
+
+          <app-jam-clock />
 
           @if (myTeam(); as team) {
             @if (sessionService.amScrimScoring()) {
@@ -119,7 +124,10 @@ import { JamStepComponent } from './jam-step.component';
             }
           </div>
 
-          @if (sessionService.amScrimScoring() || sessionService.isHost()) {
+          @if (
+            (sessionService.amScrimScoring() && !sessionService.hasJamTimer()) ||
+            sessionService.isHost()
+          ) {
             @if (isJams()) {
               <app-scrim-jam-bar />
             } @else {
@@ -420,6 +428,7 @@ import { JamStepComponent } from './jam-step.component';
 })
 export class ScrimBoardComponent {
   sessionService = inject(SessionService);
+  private crew = inject(CrewService);
   session = this.sessionService.currentSession;
   myTeam = this.sessionService.myScrimTeam;
 
@@ -478,7 +487,7 @@ export class ScrimBoardComponent {
   }
 
   goTo(n: number): void {
-    this.sessionService.setScrimPeriod(n);
+    void this.crew.setPeriod(n);
   }
 
   finish(): void {

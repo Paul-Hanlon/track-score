@@ -11,6 +11,8 @@ import { ScrimPosterComponent } from './scrim-poster.component';
 import { TeamKey } from '../../core/models/session.model';
 import { SCRIM_TEAMS, keeperTeamOf, scrimHasScores, scrimTeamName } from '../../core/scrim/scrim';
 import { BrandHeaderComponent } from '../../shared/components/brand-header.component';
+import { CrewService } from '../../core/services/crew.service';
+import { RoleRequestsComponent } from './crew-bar.component';
 
 @Component({
   selector: 'app-session-lobby',
@@ -22,6 +24,7 @@ import { BrandHeaderComponent } from '../../shared/components/brand-header.compo
     GamePosterComponent,
     BrandHeaderComponent,
     ScrimPosterComponent,
+    RoleRequestsComponent,
   ],
   template: `
     <app-brand-header [tagline]="session()?.scrim ? 'intrascrim lobby' : 'scrim lobby'">
@@ -38,6 +41,16 @@ import { BrandHeaderComponent } from '../../shared/components/brand-header.compo
           <app-game-poster />
         }
 
+        @if (crew.requests().length) {
+          <section class="participants-card" data-testid="lobby-requests">
+            <div class="section-head">
+              <span class="kicker">Volunteers</span>
+              <h2>Waiting for you ({{ crew.requests().length }})</h2>
+            </div>
+            <app-role-requests />
+          </section>
+        }
+
         <section class="participants-card">
           <div class="section-head">
             <span class="kicker">Roster</span>
@@ -52,22 +65,39 @@ import { BrandHeaderComponent } from '../../shared/components/brand-header.compo
                     <span class="chip chip-ink">Host</span>
                   } @else {
                     @if (s.scrim && p.role === 'scoreKeeper') {
-                      <span class="chip chip-keeper">Scorer · {{ scrimKeeperTeamName(p.uid) }}</span>
+                      <span class="chip chip-keeper"
+                        >Scorer · {{ scrimKeeperTeamName(p.uid) }}</span
+                      >
                     } @else if (p.role === 'scoreKeeper') {
                       <span class="chip chip-keeper">
                         @if (s.teams.team1.scoreKeeperUid === p.uid) {
-                          <span class="color-dot" [style.background]="colorMap[s.teams.team1.color]"></span>
+                          <span
+                            class="color-dot"
+                            [style.background]="colorMap[s.teams.team1.color]"
+                          ></span>
                         }
                         @if (s.teams.team2.scoreKeeperUid === p.uid) {
-                          <span class="color-dot" [style.background]="colorMap[s.teams.team2.color]"></span>
+                          <span
+                            class="color-dot"
+                            [style.background]="colorMap[s.teams.team2.color]"
+                          ></span>
                         }
                         @if (s.teams.team3 && s.teams.team3.scoreKeeperUid === p.uid) {
-                          <span class="color-dot" [style.background]="colorMap[s.teams.team3.color]"></span>
+                          <span
+                            class="color-dot"
+                            [style.background]="colorMap[s.teams.team3.color]"
+                          ></span>
                         }
                         Score Keeper
                       </span>
-                    } @else {
-                      <span class="chip">Viewer</span>
+                    } @else if (!isCrew(p.uid)) {
+                      <span class="chip">Spectator</span>
+                    }
+                    @if (s.crew?.jamTimer === p.uid) {
+                      <span class="chip chip-crew">Jam timer</span>
+                    }
+                    @if (s.crew?.penalties?.includes(p.uid)) {
+                      <span class="chip chip-crew">Penalties</span>
                     }
                     <button
                       type="button"
@@ -86,19 +116,27 @@ import { BrandHeaderComponent } from '../../shared/components/brand-header.compo
                             Scorer · {{ teamName(t) }}
                           </button>
                         }
-                        <button mat-menu-item (click)="demote(p.uid)">Viewer</button>
                       } @else {
                         <button mat-menu-item (click)="promote(p.uid, 'team1')">
-                          <span class="color-dot" [style.background]="colorMap[s.teams.team1.color]"></span>
+                          <span
+                            class="color-dot"
+                            [style.background]="colorMap[s.teams.team1.color]"
+                          ></span>
                           Score Keeper{{ s.teams.team1.name ? ' - ' + s.teams.team1.name : '' }}
                         </button>
                         <button mat-menu-item (click)="promote(p.uid, 'team2')">
-                          <span class="color-dot" [style.background]="colorMap[s.teams.team2.color]"></span>
+                          <span
+                            class="color-dot"
+                            [style.background]="colorMap[s.teams.team2.color]"
+                          ></span>
                           Score Keeper{{ s.teams.team2.name ? ' - ' + s.teams.team2.name : '' }}
                         </button>
                         @if (s.teams.team3; as team3) {
                           <button mat-menu-item (click)="promote(p.uid, 'team3')">
-                            <span class="color-dot" [style.background]="colorMap[team3.color]"></span>
+                            <span
+                              class="color-dot"
+                              [style.background]="colorMap[team3.color]"
+                            ></span>
                             Score Keeper{{ team3.name ? ' - ' + team3.name : '' }}
                           </button>
                         }
@@ -106,10 +144,19 @@ import { BrandHeaderComponent } from '../../shared/components/brand-header.compo
                           <mat-icon>groups</mat-icon>
                           Score Keeper - All teams
                         </button>
-                        <button mat-menu-item (click)="demote(p.uid)">
-                          Viewer
-                        </button>
                       }
+                      <button mat-menu-item (click)="crew.appointJamTimer(p.uid)">
+                        <mat-icon>timer</mat-icon>
+                        Jam timer
+                      </button>
+                      <button mat-menu-item (click)="crew.appointPenaltyTracker(p.uid)">
+                        <mat-icon>gavel</mat-icon>
+                        Penalty tracker
+                      </button>
+                      <button mat-menu-item (click)="demote(p.uid)">
+                        <mat-icon>visibility</mat-icon>
+                        Spectator (no role)
+                      </button>
                     </mat-menu>
                   }
                 </span>
@@ -157,7 +204,9 @@ import { BrandHeaderComponent } from '../../shared/components/brand-header.compo
       color: var(--color-text);
       box-shadow: var(--shadow-hard);
       cursor: pointer;
-      transition: transform 0.08s ease, box-shadow 0.08s ease;
+      transition:
+        transform 0.08s ease,
+        box-shadow 0.08s ease;
 
       &:hover {
         transform: translate(1px, 1px);
@@ -238,6 +287,10 @@ import { BrandHeaderComponent } from '../../shared/components/brand-header.compo
       color: var(--color-accent);
     }
 
+    .chip-crew {
+      background: #ffd27a;
+    }
+
     .chip-keeper {
       background: var(--color-accent);
       color: var(--color-accent-ink);
@@ -283,7 +336,8 @@ export class SessionLobbyComponent implements OnInit, OnDestroy {
   /** Play has begun: any points scored, or an Intrascrim moved past its first period or jam. */
   started = computed(() => {
     const s = this.session();
-    if (s && !s.scrim) return [s.teams.team1, s.teams.team2, s.teams.team3].some((t) => (t?.score ?? 0) > 0);
+    if (s && !s.scrim)
+      return [s.teams.team1, s.teams.team2, s.teams.team3].some((t) => (t?.score ?? 0) > 0);
     const scrim = s?.scrim;
     return (
       !!scrim &&
@@ -293,6 +347,13 @@ export class SessionLobbyComponent implements OnInit, OnDestroy {
         (scrim.currentJam ?? 1) > 1)
     );
   });
+
+  crew = inject(CrewService);
+
+  isCrew(uid: string): boolean {
+    const c = this.session()?.crew;
+    return c?.jamTimer === uid || !!c?.penalties?.includes(uid);
+  }
 
   participantList = computed(() => {
     const session = this.session();

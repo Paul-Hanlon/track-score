@@ -1,3 +1,4 @@
+import { CrewBarComponent } from './crew-bar.component';
 import { SessionStatusComponent } from '../../shared/components/session-status.component';
 import {
   Component,
@@ -34,7 +35,7 @@ import { sessionTeams, teamBlockColours, teamLabel } from '../../core/scrim/scri
  */
 @Component({
   selector: 'app-scrim-rosters',
-  imports: [SessionStatusComponent, MatIconModule, BrandHeaderComponent],
+  imports: [SessionStatusComponent, MatIconModule, BrandHeaderComponent, CrewBarComponent],
   template: `
     <app-brand-header tagline="team rosters">
       <button type="button" class="icon-btn" (click)="leave()" aria-label="Leave">
@@ -186,6 +187,7 @@ import { sessionTeams, teamBlockColours, teamLabel } from '../../core/scrim/scri
         </button>
       </nav>
 
+      <app-crew-bar />
       <div class="cta">
         <button type="button" class="pill pill-primary" (click)="toScoreboard()">
           <mat-icon>scoreboard</mat-icon>

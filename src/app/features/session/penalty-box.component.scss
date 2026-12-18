@@ -1,0 +1,119 @@
+.watch {
+  display: flex;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-sm);
+}
+
+.chip-btn {
+  flex: 1;
+  padding: 10px;
+  font: inherit;
+  font-weight: 700;
+  border: var(--stroke) solid var(--color-border-strong);
+  border-radius: var(--radius-chip);
+  background: var(--color-surface);
+  cursor: pointer;
+
+  &.on {
+    background: var(--color-text);
+    color: var(--color-accent);
+  }
+}
+
+.hint {
+  margin: 0 0 var(--space-sm);
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+}
+
+.in-box {
+  list-style: none;
+  margin: 0 0 var(--space-md);
+  padding: 0;
+  display: grid;
+  gap: var(--space-sm);
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    padding: 10px var(--space-md);
+    border: var(--stroke) solid var(--color-border-strong);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+  }
+
+  .stand {
+    background: #ffd27a;
+  }
+
+  .done {
+    background: var(--color-accent);
+    animation: pulse 0.8s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes pulse {
+  to {
+    box-shadow: 0 0 0 4px var(--color-primary);
+  }
+}
+
+.who {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+
+  small {
+    color: var(--color-text-muted);
+  }
+}
+
+.left {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-family: var(--font-mono);
+  font-size: 1.75rem;
+  font-variant-numeric: tabular-nums;
+
+  small {
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+}
+
+.x {
+  border: 0;
+  background: none;
+  cursor: pointer;
+  color: var(--color-text-muted);
+}
+
+h3 {
+  margin: var(--space-md) 0 var(--space-sm);
+  font-size: 0.875rem;
+}
+
+.players {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: var(--space-sm);
+}
+
+.player {
+  padding: 12px 10px;
+  font: inherit;
+  text-align: left;
+  border: var(--stroke) solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.4;
+  }
+}

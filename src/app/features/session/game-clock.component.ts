@@ -3,6 +3,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { SessionService } from '../../core/services/session.service';
 import { periodTimeLabel } from '../../core/scrim/scrim';
 import { JamStepComponent } from './jam-step.component';
+import { CrewService } from '../../core/services/crew.service';
 
 /** Scrim (two teams): which period and jam it is, above the scoreboard. */
 @Component({
@@ -99,7 +100,7 @@ export class GamePeriodBarComponent {
             type="button"
             class="pill"
             [disabled]="g.currentPeriod <= 1"
-            (click)="sessionService.setGamePeriod(g.currentPeriod - 1)"
+            (click)="crew.setPeriod(g.currentPeriod - 1)"
             aria-label="Previous period"
           >
             <mat-icon>chevron_left</mat-icon>
@@ -109,7 +110,7 @@ export class GamePeriodBarComponent {
             <button
               type="button"
               class="pill pill-ink grow"
-              (click)="sessionService.setGamePeriod(g.currentPeriod + 1)"
+              (click)="crew.setPeriod(g.currentPeriod + 1)"
             >
               <span
                 >Next: period {{ g.currentPeriod + 1
@@ -151,5 +152,6 @@ export class GamePeriodBarComponent {
 })
 export class GameControlsComponent {
   sessionService = inject(SessionService);
+  crew = inject(CrewService);
   game = computed(() => this.sessionService.currentSession()?.game ?? null);
 }

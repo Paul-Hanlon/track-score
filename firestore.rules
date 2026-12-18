@@ -29,6 +29,62 @@ service cloud.firestore {
 
       allow update: if request.auth != null
         && isGameJamChange(request, resource);
+
+      allow update: if request.auth != null
+        && isVolunteerUpdate(request, resource);
+
+      allow update: if request.auth != null
+        && isJamTimerUpdate(request, resource);
+
+      allow update: if request.auth != null
+        && isPenaltyUpdate(request, resource);
+    }
+
+    // Anyone in the room may offer to take a role, or take their offer back: only their own
+    // entry in `requests`. The host approves.
+    function isVolunteerUpdate(req, res) {
+      let uid = req.auth.uid;
+      let data = res.data;
+      let newData = req.resource.data;
+      let reqs = newData.get('requests', {});
+      return uid in data.participants
+        && newData.diff(data).affectedKeys().hasOnly(['requests'])
+        && reqs.diff(data.get('requests', {})).affectedKeys().hasOnly([uid])
+        && (!(uid in reqs)
+            || (reqs[uid].keys().hasOnly(['role', 'team'])
+                && reqs[uid].role in ['scorer', 'jamTimer', 'penalties']));
+    }
+
+    // The jam timer runs the clock: it moves the jam number on when a jam starts, can change
+    // period, and carries penalty time over. Scores, teams and people stay as they are.
+    function isJamTimerUpdate(req, res) {
+      let uid = req.auth.uid;
+      let data = res.data;
+      let newData = req.resource.data;
+      let scrim = data.get('scrim', null);
+      let game = data.get('game', null);
+      return data.get('crew', {}).get('jamTimer', null) == uid
+        && newData.diff(data).affectedKeys().hasOnly(['clock', 'scrim', 'game', 'penalties'])
+        && (scrim == null || timerScrimOk(scrim, newData.scrim))
+        && (game == null
+            || newData.game.diff(game).affectedKeys().hasOnly(['currentJam', 'currentPeriod']));
+    }
+
+    function timerScrimOk(scrim, ns) {
+      return ns.diff(scrim).affectedKeys()
+          .hasOnly(['currentJam', 'periodJam', 'currentPeriod', 'scores'])
+        && (scrim.get('format', 'periods') == 'jams'
+            ? jamScoresOk(scrim.scores, ns.scores, ns.get('currentJam', 1),
+                scrim.get('jamsPerTurn', 1))
+            : ns.scores == scrim.scores);
+    }
+
+    // Penalty trackers start and release penalty timers.
+    function isPenaltyUpdate(req, res) {
+      let uid = req.auth.uid;
+      let data = res.data;
+      return uid in data.get('crew', {}).get('penalties', [])
+        && req.resource.data.diff(data).affectedKeys().hasOnly(['penalties']);
     }
 
     function isJoinUpdate(req, res) {
@@ -43,7 +99,9 @@ service cloud.firestore {
         && newData.get('scrim', null) == data.get('scrim', null)
         && newData.get('game', null) == data.get('game', null)
         && newData.participants[uid].role == "viewer"
-        && !(uid in data.participants);
+        && !(uid in data.participants)
+        && newData.diff(data).affectedKeys().hasOnly(['participants'])
+        && newData.participants.diff(data.participants).affectedKeys().hasOnly([uid]);
     }
 
     function isScoreKeeperUpdate(req, res) {
@@ -51,6 +109,7 @@ service cloud.firestore {
       let data = res.data;
       let newData = req.resource.data;
       return sharedFieldsUnchanged(data, newData)
+        && newData.diff(data).affectedKeys().hasOnly(['teams'])
         && (validTeam1Update(uid, data, newData)
             || validTeam2Update(uid, data, newData)
             || validTeam3Update(uid, data, newData));

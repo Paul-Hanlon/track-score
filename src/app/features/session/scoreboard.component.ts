@@ -7,6 +7,8 @@ import { ScoreControlsComponent } from './score-controls.component';
 import { BrandHeaderComponent } from '../../shared/components/brand-header.component';
 import { ScrimBoardComponent } from './scrim-board.component';
 import { GameControlsComponent, GamePeriodBarComponent } from './game-clock.component';
+import { JamClockComponent } from './jam-clock.component';
+import { CrewBarComponent } from './crew-bar.component';
 
 const COLOR_MAP: Record<string, { bg: string; text: string }> = {
   blue: { bg: '#1565c0', text: '#ffffff' },
@@ -24,6 +26,8 @@ const COLOR_MAP: Record<string, { bg: string; text: string }> = {
     ScrimBoardComponent,
     GamePeriodBarComponent,
     GameControlsComponent,
+    JamClockComponent,
+    CrewBarComponent,
   ],
   template: `
     <app-brand-header [tagline]="sessionService.isScrim() ? 'intrascrim' : 'scrim'">
@@ -53,6 +57,7 @@ const COLOR_MAP: Record<string, { bg: string; text: string }> = {
         <app-scrim-board />
       } @else {
         <app-game-period-bar />
+        <app-jam-clock />
         <div class="scoreboard" [class.three-team]="!!s.teams.team3">
           @if (s.teams.team3 && roomCode()) {
             <div class="room-code-pill">{{ roomCode() }}</div>
@@ -106,6 +111,9 @@ const COLOR_MAP: Record<string, { bg: string; text: string }> = {
           }
         </div>
         <app-game-controls />
+      }
+      @if (s.scrim?.phase !== 'finished') {
+        <app-crew-bar />
       }
     } @else {
       <app-session-status />

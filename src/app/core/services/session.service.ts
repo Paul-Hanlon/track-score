@@ -345,7 +345,7 @@ export class SessionService {
     if (!id || !scrim || scrimFormat(scrim) !== 'jams' || scrim.phase !== 'live') return;
     const next = (scrim.currentJam ?? 1) + delta;
     if (next < 1) return;
-    const updates: Record<string, unknown> = { 'scrim.currentJam': next };
+    const updates: Record<string, unknown> = { 'scrim.currentJam': next, ...this.unplayed() };
     if (!scrim.scores[jamKey(next)]) {
       updates[`scrim.scores.${jamKey(next)}`] = jamSeed(next, jamsPerTurn(scrim));
     }
@@ -368,14 +368,30 @@ export class SessionService {
     const next = (scrim.periodJam ?? 1) + delta;
     if (next < 1) return;
     try {
-      await updateDoc(doc(this.firestore, 'sessions', id), { 'scrim.periodJam': next });
+      await updateDoc(doc(this.firestore, 'sessions', id), {
+        'scrim.periodJam': next,
+        ...this.unplayed(),
+      });
     } catch (err) {
       console.warn('Jam change rejected', err);
     }
   }
 
-  /** Scrim: who may move the jam counter on: the host and anyone keeping score. */
-  canCountGameJams = computed(() => this.isHost() || this.myTeams().length > 0);
+  /**
+   * The host moved the jam number by hand: with a jam clock running, the jam now on show has
+   * not been played, so the clock's next start keeps it rather than moving on again.
+   */
+  private unplayed(): Record<string, unknown> {
+    return this.currentSession()?.clock && this.isHost() ? { 'clock.used': false } : {};
+  }
+
+  /** Once a jam timer is appointed, the jam number moves with their clock, not scorers' taps. */
+  hasJamTimer = computed(() => !!this.currentSession()?.crew?.jamTimer);
+
+  /** Scrim: who may move the jam counter on: the host, and scorers when there's no jam timer. */
+  canCountGameJams = computed(
+    () => this.isHost() || (this.myTeams().length > 0 && !this.hasJamTimer()),
+  );
 
   /** Scrim: host sets how many periods there are (keeping times already set). */
   async setGamePeriodCount(count: number): Promise<void> {
@@ -413,7 +429,10 @@ export class SessionService {
     const next = game.currentJam + delta;
     if (next < 1) return;
     try {
-      await updateDoc(doc(this.firestore, 'sessions', id), { 'game.currentJam': next });
+      await updateDoc(doc(this.firestore, 'sessions', id), {
+        'game.currentJam': next,
+        ...this.unplayed(),
+      });
     } catch (err) {
       console.warn('Jam change rejected', err);
     }
@@ -461,6 +480,13 @@ export class SessionService {
       for (const team of SCRIM_TEAMS) {
         updates[`scrim.keepers.${team}`] = arrayRemove(uid);
       }
+    }
+
+    if (session.crew?.penalties?.includes(uid)) {
+      updates['crew.penalties'] = arrayRemove(uid);
+    }
+    if (session.crew?.jamTimer === uid) {
+      updates['crew.jamTimer'] = null;
     }
 
     if (session.teams.team1.scoreKeeperUid === uid) {

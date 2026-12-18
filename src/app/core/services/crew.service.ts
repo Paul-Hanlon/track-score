@@ -1,0 +1,312 @@
+import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import {
+  Firestore,
+  arrayRemove,
+  arrayUnion,
+  deleteField,
+  doc,
+  runTransaction,
+  updateDoc,
+} from '@angular/fire/firestore';
+import { AuthService } from './auth.service';
+import { SessionService } from './session.service';
+import { CrewRole, JamClock, Penalty, Session, TeamKey } from '../models/session.model';
+import {
+  ClockAction,
+  applyAction,
+  carryPenalties,
+  clockView,
+  newClock,
+  settle,
+} from '../scrim/jam-clock';
+import { jamKey, jamSeed, jamsPerTurn, scrimFormat } from '../scrim/scrim';
+
+/**
+ * Officials beyond scorers: the jam timer and penalty trackers, and the volunteer requests the
+ * host approves.
+ */
+@Injectable({ providedIn: 'root' })
+export class CrewService {
+  private firestore = inject(Firestore);
+  private auth = inject(AuthService);
+  private sessions = inject(SessionService);
+
+  /** Wall time, ticking so countdowns redraw. */
+  readonly now = signal(Date.now());
+
+  private session = this.sessions.currentSession;
+  crew = computed(() => this.session()?.crew ?? {});
+  jamTimerUid = computed(() => this.crew().jamTimer ?? null);
+  amJamTimer = computed(() => !!this.auth.uid() && this.jamTimerUid() === this.auth.uid());
+  amPenaltyTracker = computed(() => {
+    const uid = this.auth.uid();
+    return !!uid && (this.crew().penalties ?? []).includes(uid);
+  });
+  /** Who may run the clock: the jam timer, and the host who keeps every right. */
+  canRunClock = computed(() => this.amJamTimer() || this.sessions.isHost());
+  /** With a jam timer the jam number moves on with the clock, not with scorers' buttons. */
+  hasJamTimer = computed(() => !!this.jamTimerUid());
+
+  clock = computed(() => this.session()?.clock ?? null);
+  view = computed(() => {
+    const c = this.clock();
+    return c ? clockView(c, this.now()) : null;
+  });
+
+  /** The jam number on show (moving on as soon as the clock starts the next jam). */
+  jamNumber = computed(() => {
+    const s = this.session();
+    let n = 1;
+    if (s?.scrim)
+      n = scrimFormat(s.scrim) === 'jams' ? (s.scrim.currentJam ?? 1) : (s.scrim.periodJam ?? 1);
+    else if (s?.game) n = s.game.currentJam;
+    return n + (this.view()?.pending ?? 0);
+  });
+
+  /** The jam the Start button starts: this one if it hasn't been played yet. */
+  nextJam = computed(() => this.jamNumber() + (this.clock()?.used ? 1 : 0));
+
+  /** Period count and the period on now, whichever room this is. */
+  periods = computed(() => {
+    const s = this.session();
+    if (s?.scrim) return { n: s.scrim.currentPeriod, of: s.scrim.periods.length };
+    if (s?.game) return { n: s.game.currentPeriod, of: s.game.periods.length };
+    return null;
+  });
+
+  myRequest = computed(() => {
+    const uid = this.auth.uid();
+    return uid ? (this.session()?.requests?.[uid] ?? null) : null;
+  });
+  requests = computed(() => {
+    const s = this.session();
+    return Object.entries(s?.requests ?? {}).map(([uid, r]) => ({
+      uid,
+      ...r,
+      name: s?.participants[uid]?.displayName || 'Someone',
+    }));
+  });
+
+  /** The playing teams this penalty tracker watches (null: both). Kept on this phone only. */
+  penaltyTeams = signal<TeamKey[] | null>(null);
+
+  private persisting = false;
+
+  constructor() {
+    setInterval(() => this.now.set(Date.now()), 250);
+    // When the lineup counts down to 0 (or the jam runs out), write the new state so the jam
+    // number moves on for everyone. The jam timer's phone does it, and the host's as a backup.
+    effect(() => {
+      const c = this.clock();
+      const now = this.now();
+      if (!c || !this.canRunClock() || this.persisting) return;
+      const s = settle(c, now);
+      if (s.advance > 0 || s.clock.phase !== c.phase) void this.runClock(null);
+    });
+  }
+
+  private ref() {
+    const id = this.sessions.sessionId();
+    return id ? doc(this.firestore, 'sessions', id) : null;
+  }
+
+  /** Moves the jam number on by `n` in whichever counter this room uses. */
+  private advanceUpdates(s: Session, n: number): Record<string, unknown> {
+    const u: Record<string, unknown> = {};
+    if (n <= 0) return u;
+    if (s.scrim) {
+      if (scrimFormat(s.scrim) === 'jams') {
+        const next = (s.scrim.currentJam ?? 1) + n;
+        u['scrim.currentJam'] = next;
+        if (!s.scrim.scores[jamKey(next)]) {
+          u[`scrim.scores.${jamKey(next)}`] = jamSeed(next, jamsPerTurn(s.scrim));
+        }
+      } else {
+        u['scrim.periodJam'] = (s.scrim.periodJam ?? 1) + n;
+      }
+    } else if (s.game) {
+      u['game.currentJam'] = s.game.currentJam + n;
+    }
+    return u;
+  }
+
+  /**
+   * Reads the clock, lets it catch up to now, applies the tap (if any) and writes it all in one
+   * transaction, so two phones can never move the jam on twice.
+   */
+  private async runClock(
+    action: ClockAction | null,
+    extra?: (s: Session, c: JamClock) => Record<string, unknown>,
+  ): Promise<void> {
+    const ref = this.ref();
+    if (!ref || this.persisting) return;
+    this.persisting = true;
+    try {
+      await runTransaction(this.firestore, async (tx) => {
+        const snap = await tx.get(ref);
+        if (!snap.exists()) return;
+        const s = snap.data() as Session;
+        const stored = s.clock ?? newClock();
+        const now = Date.now();
+        const settled = settle(stored, now);
+        let clock = settled.clock;
+        let advance = settled.advance;
+        let startedAt = advance > 0 || clock.seq !== stored.seq ? clock.jamStart : null;
+        if (action) {
+          const r = applyAction(clock, action, now);
+          if (r) {
+            if (r.clock.seq !== clock.seq) startedAt = r.clock.jamStart;
+            clock = r.clock;
+            advance += r.advance;
+          }
+        }
+        if (!action && advance === 0 && clock.phase === stored.phase && s.clock) return;
+        const updates: Record<string, unknown> = {
+          clock,
+          ...this.advanceUpdates(s, advance),
+          ...(extra ? extra(s, clock) : {}),
+        };
+        const pens = s.penalties ?? {};
+        const reset = action?.type === 'reset';
+        if (Object.keys(pens).length && (startedAt !== null || reset)) {
+          updates['penalties'] = carryPenalties(
+            pens,
+            s.clock,
+            clock,
+            reset ? now : (startedAt ?? now),
+          );
+        }
+        tx.update(ref, updates);
+      });
+    } catch (err) {
+      console.warn('Clock update rejected', err);
+    } finally {
+      this.persisting = false;
+    }
+  }
+
+  async clockAction(action: ClockAction): Promise<void> {
+    // A background catch-up write may be in flight: wait for it rather than drop the tap.
+    while (this.persisting) await new Promise((r) => setTimeout(r, 50));
+    return this.runClock(action);
+  }
+
+  /**
+   * Moves to another period (host, or the jam timer). The clock goes back to waiting for the
+   * first whistle and penalties are carried over, paused.
+   */
+  async setPeriod(n: number): Promise<void> {
+    const s = this.session();
+    if (!s) return;
+    if (!s.clock) {
+      return s.scrim ? this.sessions.setScrimPeriod(n) : this.sessions.setGamePeriod(n);
+    }
+    while (this.persisting) await new Promise((r) => setTimeout(r, 50));
+    const jams = !!s.scrim && scrimFormat(s.scrim) === 'jams';
+    await this.runClock({ type: 'reset', keepUsed: jams }, (doc) => {
+      if (doc.scrim) {
+        if (n < 1 || n > doc.scrim.periods.length) return {};
+        return { 'scrim.currentPeriod': n, 'scrim.periodJam': 1 };
+      }
+      if (!doc.game || n < 1 || n > doc.game.periods.length) return {};
+      return { 'game.currentPeriod': n, 'game.currentJam': 1 };
+    });
+  }
+
+  // ---- Volunteering ----
+
+  async volunteer(role: CrewRole, team?: TeamKey | 'all'): Promise<void> {
+    const ref = this.ref();
+    const uid = this.auth.uid();
+    if (!ref || !uid) return;
+    await updateDoc(ref, { [`requests.${uid}`]: team ? { role, team } : { role } });
+  }
+
+  async withdraw(): Promise<void> {
+    const ref = this.ref();
+    const uid = this.auth.uid();
+    if (!ref || !uid) return;
+    await updateDoc(ref, { [`requests.${uid}`]: deleteField() });
+  }
+
+  async decline(uid: string): Promise<void> {
+    const ref = this.ref();
+    if (ref) await updateDoc(ref, { [`requests.${uid}`]: deleteField() });
+  }
+
+  /** Host: give the volunteer the role they asked for. */
+  async approve(uid: string): Promise<void> {
+    const s = this.session();
+    const r = s?.requests?.[uid];
+    if (!s || !r) return;
+    if (r.role === 'scorer') {
+      if (s.scrim) {
+        if (r.team && r.team !== 'all') await this.sessions.assignScrimKeeper(uid, r.team);
+      } else if (r.team === 'all') {
+        await this.sessions.promoteToScoreKeeperAllTeams(uid);
+      } else if (r.team) {
+        await this.sessions.promoteToScoreKeeper(uid, r.team);
+      }
+      await this.decline(uid);
+    } else if (r.role === 'jamTimer') {
+      await this.appointJamTimer(uid);
+    } else {
+      await this.appointPenaltyTracker(uid);
+    }
+  }
+
+  /** Host: make someone the jam timer (one at a time). Also clears their request. */
+  async appointJamTimer(uid: string): Promise<void> {
+    const ref = this.ref();
+    const s = this.session();
+    if (!ref || !s) return;
+    const u: Record<string, unknown> = {
+      'crew.jamTimer': uid,
+      [`requests.${uid}`]: deleteField(),
+    };
+    if (!s.clock) u['clock'] = newClock();
+    await updateDoc(ref, u);
+  }
+
+  async appointPenaltyTracker(uid: string): Promise<void> {
+    const ref = this.ref();
+    if (!ref) return;
+    await updateDoc(ref, {
+      'crew.penalties': arrayUnion(uid),
+      [`requests.${uid}`]: deleteField(),
+    });
+  }
+
+  /** Host: take someone off the jam timer and penalty tracker jobs. */
+  async removeFromCrew(uid: string): Promise<void> {
+    const ref = this.ref();
+    if (!ref) return;
+    const u: Record<string, unknown> = { 'crew.penalties': arrayRemove(uid) };
+    if (this.jamTimerUid() === uid) u['crew.jamTimer'] = null;
+    await updateDoc(ref, u);
+  }
+
+  // ---- Penalties ----
+
+  async startPenalty(team: TeamKey, player: string): Promise<void> {
+    const ref = this.ref();
+    const uid = this.auth.uid();
+    if (!ref || !uid) return;
+    const c = this.clock();
+    const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    const p: Penalty = {
+      team,
+      player,
+      servedMs: 0,
+      since: Date.now(),
+      seq: c?.seq ?? 0,
+      startedBy: uid,
+    };
+    await updateDoc(ref, { [`penalties.${id}`]: p });
+  }
+
+  async release(id: string): Promise<void> {
+    const ref = this.ref();
+    if (ref) await updateDoc(ref, { [`penalties.${id}`]: deleteField() });
+  }
+}
