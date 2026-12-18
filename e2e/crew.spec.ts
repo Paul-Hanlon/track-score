@@ -74,6 +74,7 @@ test('crew: volunteers approved, jam timer runs the clock, penalties pause betwe
   await expect(pens.getByTestId('penalty-page')).toBeVisible();
   await expect(pens.getByRole('button', { name: /Penalty box/ })).toHaveCount(0);
   await expect(pens.getByTestId('score-bar-team')).toHaveCount(2);
+  await expect(pens.getByTestId('score-bar-jam')).toHaveText(['+0', '+0']);
   await pens.getByRole('button', { name: '#12 Jane Smith', exact: true }).click();
   const penalty = pens.getByTestId('penalty');
   await expect(penalty).toContainText('Jane Smith');

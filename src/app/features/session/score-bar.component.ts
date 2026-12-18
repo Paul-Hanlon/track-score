@@ -1,14 +1,8 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { SessionService } from '../../core/services/session.service';
 import { TeamKey } from '../../core/models/session.model';
-import {
-  SCRIM_TEAMS,
-  offTeam,
-  scoreAt,
-  scrimTeamName,
-  scrimTops,
-  topFor,
-} from '../../core/scrim/scrim';
+import { jamPoints, jamTally, JamBase } from '../../core/scrim/jam-tally';
+import { SCRIM_TEAMS, offTeam, scrimTeamName, scrimTops, topFor } from '../../core/scrim/scrim';
 
 export const TEAM_COLOURS: Record<string, { bg: string; text: string }> = {
   blue: { bg: '#1565c0', text: '#ffffff' },
@@ -22,15 +16,15 @@ interface ScoreCell {
   score: number;
   bg: string;
   ink: string;
-  /** Intrascrim: points in the period or jam being played now. */
-  now: number | null;
+  /** Points in the current jam; null for the crewing team. */
+  jam: number | null;
   crewing: boolean;
 }
 
 /**
- * One line of every team's score, for officials (jam timer, penalty tracker) whose own
- * controls take the rest of the screen. Intrascrim: all three teams' running totals, the
- * two on track in their tops, the third crewing. Scrim: both teams.
+ * One line of every team's score, for officials (jam timer, penalty trackers) whose own
+ * controls take the rest of the screen: the running total, big, with a tiny +N for the jam
+ * being played. Teams are told apart by their colours; the crewing team is greyed out.
  */
 @Component({
   selector: 'app-score-bar',
@@ -42,14 +36,15 @@ interface ScoreCell {
           [class.crewing]="c.crewing"
           [style.background]="c.crewing ? null : c.bg"
           [style.color]="c.crewing ? null : c.ink"
+          [attr.aria-label]="
+            c.name + ' ' + c.score + (c.crewing ? ', crewing' : ', +' + c.jam + ' this jam')
+          "
+          [title]="c.name"
           data-testid="score-bar-team"
         >
-          <span class="name">{{ c.name }}</span>
           <span class="score" data-testid="score-bar-score">{{ c.score }}</span>
-          @if (c.crewing) {
-            <span class="tag">Crewing</span>
-          } @else if (c.now !== null) {
-            <span class="tag">{{ c.now }} now</span>
+          @if (c.jam !== null) {
+            <span class="jam" data-testid="score-bar-jam">+{{ c.jam }}</span>
           }
         </div>
       }
@@ -70,10 +65,10 @@ interface ScoreCell {
       flex: 1 1 0;
       min-width: 0;
       display: flex;
-      flex-direction: column;
-      align-items: center;
-      padding: 6px var(--space-xs);
-      line-height: 1.1;
+      align-items: baseline;
+      justify-content: center;
+      gap: 4px;
+      padding: 4px var(--space-xs);
     }
 
     .cell + .cell {
@@ -85,35 +80,59 @@ interface ScoreCell {
       color: var(--color-text-muted);
     }
 
-    .name {
-      max-width: 100%;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      font-size: 0.6875rem;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-    }
-
     .score {
       font-family: var(--font-display);
       font-size: 1.75rem;
       font-weight: 800;
+      line-height: 1.1;
       font-variant-numeric: tabular-nums;
     }
 
-    .tag {
+    .jam {
       font-family: var(--font-mono);
-      font-size: 0.625rem;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-      opacity: 0.85;
+      font-size: 0.75rem;
+      font-weight: 700;
+      opacity: 0.8;
     }
   `,
 })
 export class ScoreBarComponent {
   private sessionService = inject(SessionService);
+
+  private tally = computed(() => {
+    const s = this.sessionService.currentSession();
+    return s ? jamTally(s) : null;
+  });
+
+  /**
+   * Where each team's points stood when this jam was first seen on this device. Kept per
+   * session and jam in sessionStorage, so a refresh mid-jam keeps the count.
+   */
+  private base = signal<JamBase | null>(null);
+
+  constructor() {
+    effect(() => {
+      const t = this.tally();
+      const sessionId = this.sessionService.sessionId();
+      if (!t || t.exact || !sessionId) return;
+      if (untracked(this.base)?.id === t.id) return;
+      const storeKey = `ts-jambase:${sessionId}:${t.id}`;
+      let points = t.points;
+      try {
+        const saved = sessionStorage.getItem(storeKey);
+        if (saved) points = JSON.parse(saved);
+        else sessionStorage.setItem(storeKey, JSON.stringify(points));
+      } catch {
+        // Private mode or storage full: count from now.
+      }
+      this.base.set({ id: t.id, points });
+    });
+  }
+
+  private jamPoints(team: TeamKey): number {
+    const t = this.tally();
+    return t ? jamPoints(t, this.base(), team) : 0;
+  }
 
   cells = computed<ScoreCell[]>(() => {
     const s = this.sessionService.currentSession();
@@ -121,20 +140,19 @@ export class ScoreBarComponent {
     const scrim = s.scrim;
     if (scrim) {
       const m = this.sessionService.scrimMatchup();
-      const key = this.sessionService.scrimScoreKey();
       const tops = scrimTops(scrim);
       const off = m ? offTeam(m) : null;
       return SCRIM_TEAMS.map((team) => {
         const top = m ? topFor(tops, m, team) : null;
-        const playing = !!m && team !== off;
+        const crewing = team === off;
         return {
           team,
           name: scrimTeamName(s, team),
           score: Object.values(scrim.scores ?? {}).reduce((sum, e) => sum + (e?.[team] ?? 0), 0),
           bg: top?.hex ?? '',
           ink: top?.ink ?? '',
-          now: playing && key ? scoreAt(scrim, key, team) : null,
-          crewing: team === off,
+          jam: crewing ? null : this.jamPoints(team),
+          crewing,
         };
       });
     }
@@ -148,7 +166,7 @@ export class ScoreBarComponent {
         score: t.score,
         bg: colour.bg,
         ink: colour.text,
-        now: null,
+        jam: this.jamPoints(team),
         crewing: false,
       };
     });
