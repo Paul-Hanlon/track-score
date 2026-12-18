@@ -1,3 +1,4 @@
+import * as QRCodeModule from 'qrcode';
 import { Matchup, Session } from '../models/session.model';
 import {
   SCRIM_LETTERS,
@@ -33,10 +34,17 @@ export function inviteUrl(roomCode: string, origin = location.origin): string {
   return `${origin}/home?code=${roomCode}`;
 }
 
+type QRLib = typeof import('qrcode');
+
+/** qrcode is CommonJS: depending on the bundler its functions sit on the module or on `default`. */
+function qrLib(): QRLib {
+  const mod = QRCodeModule as QRLib & { default?: QRLib };
+  return typeof mod.toDataURL === 'function' ? mod : mod.default!;
+}
+
 /** A PNG data URL of a QR code for the link, dark on white. */
 export async function qrDataUrl(text: string, width = 480): Promise<string> {
-  const QRCode = await import('qrcode');
-  return QRCode.toDataURL(text, {
+  return qrLib().toDataURL(text, {
     width,
     margin: 1,
     errorCorrectionLevel: 'M',

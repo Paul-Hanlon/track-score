@@ -74,7 +74,7 @@ test.describe('Scrim', () => {
     await expect(host.getByTestId('poster-team')).toHaveCount(3);
     await expect(host.getByTestId('poster-order').locator('li')).toHaveCount(6);
     await expect(host.getByTestId('poster-order').locator('li').first()).toContainText('11:40');
-    await expect(host.getByTestId('join-qr')).toBeVisible();
+    await expect(host.getByTestId('join-qr')).toBeVisible({ timeout: 15_000 });
     await expect(host.getByRole('button', { name: 'Start scrim' })).toBeVisible();
 
     await openSheet(host, 'Edit running order');

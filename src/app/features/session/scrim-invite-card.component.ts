@@ -138,7 +138,10 @@ export class ScrimInviteCardComponent {
       if (!url) return;
       qrDataUrl(url, 264).then(
         (src) => this.qr.set(src),
-        () => this.qr.set(null),
+        (err) => {
+          console.warn('QR code failed', err);
+          this.qr.set(null);
+        },
       );
     });
   }
