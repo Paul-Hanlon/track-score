@@ -24,8 +24,20 @@ import {
   TeamColor,
   SavedSession,
   SessionType,
+  ScrimFormat,
 } from '../models/session.model';
-import { SCRIM_TEAMS, createScrim, keeperTeamOf, offTeam } from '../scrim/scrim';
+import {
+  SCRIM_TEAMS,
+  createScrim,
+  currentMatchup,
+  currentScoreKey,
+  jamKey,
+  jamSeed,
+  keeperTeamOf,
+  offTeam,
+  scrimFormat,
+  scrimHasScores,
+} from '../scrim/scrim';
 
 @Injectable({ providedIn: 'root' })
 export class SessionService {
@@ -73,12 +85,24 @@ export class SessionService {
     return scrim && uid ? keeperTeamOf(scrim, uid) : null;
   });
 
+  /** Who is playing right now: the current period's teams, or the current jam's. */
+  scrimMatchup = computed(() => {
+    const scrim = this.currentSession()?.scrim;
+    return scrim ? currentMatchup(scrim) : null;
+  });
+
+  /** The scores entry being played right now (`pN` or `jN`). */
+  scrimScoreKey = computed(() => {
+    const scrim = this.currentSession()?.scrim;
+    return scrim ? currentScoreKey(scrim) : null;
+  });
+
   /** True while my team is the one sitting out, so my phone should show score controls. */
   amScrimScoring = computed(() => {
     const scrim = this.currentSession()?.scrim;
-    const period = this.scrimPeriod();
+    const matchup = this.scrimMatchup();
     const team = this.myScrimTeam();
-    return !!scrim && scrim.phase === 'live' && !!period && !!team && offTeam(period) === team;
+    return !!scrim && scrim.phase === 'live' && !!matchup && !!team && offTeam(matchup) === team;
   });
 
   roomCode = computed(() => this.currentSession()?.roomCode ?? '');
@@ -132,7 +156,7 @@ export class SessionService {
     const q = query(
       sessionsRef,
       where('roomCode', '==', roomCode.toUpperCase()),
-      where('status', '==', 'active')
+      where('status', '==', 'active'),
     );
     const snapshot = await getDocs(q);
 
@@ -246,6 +270,39 @@ export class SessionService {
     }
     await updateDoc(doc(this.firestore, 'sessions', id), updates);
     this.analyticsService.trackPromoteScoreKeeper(team);
+  }
+
+  /**
+   * Host switches the running order between periods and jams, or changes how many periods
+   * there are. Only before any point is scored; scorers and team names are kept.
+   */
+  async setScrimFormat(format: ScrimFormat, count: number): Promise<void> {
+    const id = this.sessionId();
+    const scrim = this.currentSession()?.scrim;
+    if (!id || !scrim || scrimHasScores(scrim)) return;
+    await updateDoc(doc(this.firestore, 'sessions', id), {
+      scrim: createScrim(format, count, scrim),
+    });
+  }
+
+  /**
+   * Jams format: move to the next (or previous) jam. The current scorers and the host can do
+   * this. A jam reached for the first time gets zero scores for its two teams.
+   */
+  async changeScrimJam(delta: 1 | -1): Promise<void> {
+    const id = this.sessionId();
+    const scrim = this.currentSession()?.scrim;
+    if (!id || !scrim || scrimFormat(scrim) !== 'jams' || scrim.phase !== 'live') return;
+    const next = (scrim.currentJam ?? 1) + delta;
+    if (next < 1) return;
+    const updates: Record<string, unknown> = { 'scrim.currentJam': next };
+    if (!scrim.scores[jamKey(next)]) updates[`scrim.scores.${jamKey(next)}`] = jamSeed(next);
+    try {
+      await updateDoc(doc(this.firestore, 'sessions', id), updates);
+    } catch (err) {
+      // Someone else moved the jam first; the snapshot brings us up to date.
+      console.warn('Jam change rejected', err);
+    }
   }
 
   async setScrimPeriod(n: number): Promise<void> {

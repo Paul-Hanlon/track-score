@@ -1,4 +1,12 @@
-import { Player, Scrim, ScrimPeriod, Session, TeamKey } from '../models/session.model';
+import {
+  Matchup,
+  Player,
+  Scrim,
+  ScrimFormat,
+  ScrimPeriod,
+  Session,
+  TeamKey,
+} from '../models/session.model';
 
 export const SCRIM_TEAMS: TeamKey[] = ['team1', 'team2', 'team3'];
 
@@ -9,11 +17,11 @@ export const SCRIM_LETTERS: Record<TeamKey, string> = {
 };
 
 /**
- * Three-team scrim, six periods. Every team plays four periods, meets each
- * other team twice (once in white, once in black) and sits out two periods,
- * during which it keeps score.
+ * The three-team rotation. Over six periods (or jams) every team plays four, meets each
+ * other team twice (once in white, once in black) and sits out two, keeping score.
+ * Longer scrims repeat it; the jams format walks through it one jam at a time.
  */
-export const SCRIM_SCHEDULE: ScrimPeriod[] = [
+export const SCRIM_SCHEDULE: Matchup[] = [
   { teams: ['team1', 'team2'], white: 'team1' }, // A (White) vs B (Black)
   { teams: ['team2', 'team3'], white: 'team3' }, // B (Black) vs C (White)
   { teams: ['team3', 'team1'], white: 'team3' }, // C (White) vs A (Black)
@@ -45,22 +53,121 @@ export function periodKey(n: number): string {
   return `p${n}`;
 }
 
-export function createScrim(): Scrim {
+export const MIN_SCRIM_PERIODS = 1;
+export const MAX_SCRIM_PERIODS = 12;
+export const DEFAULT_SCRIM_PERIODS: Record<ScrimFormat, number> = { periods: 6, jams: 2 };
+
+export function scrimFormat(scrim: Scrim): ScrimFormat {
+  return scrim.format ?? 'periods';
+}
+
+export function jamKey(n: number): string {
+  return `j${n}`;
+}
+
+/** Jams format: who plays jam n (1-based). The rotation runs on across periods. */
+export function jamMatchup(n: number): Matchup {
+  return SCRIM_SCHEDULE[(((n - 1) % 6) + 6) % 6];
+}
+
+/** Zero scores for the two teams playing in jam n. */
+export function jamSeed(n: number): Partial<Record<TeamKey, number>> {
+  const m = jamMatchup(n);
+  return { [m.teams[0]]: 0, [m.teams[1]]: 0 };
+}
+
+/** The matchup of a period in the periods format. */
+export function periodMatchup(period: ScrimPeriod): Matchup {
+  return { teams: period.teams ?? ['team1', 'team2'], white: period.white ?? 'team1' };
+}
+
+/** Who is playing right now: the current period's matchup, or the current jam's. */
+export function currentMatchup(scrim: Scrim): Matchup | null {
+  if (scrimFormat(scrim) === 'jams') return jamMatchup(scrim.currentJam ?? 1);
+  const period = scrim.periods[scrim.currentPeriod - 1];
+  return period ? periodMatchup(period) : null;
+}
+
+/** The scores entry being played right now: `pN` for a period, `jN` for a jam. */
+export function currentScoreKey(scrim: Scrim): string {
+  return scrimFormat(scrim) === 'jams'
+    ? jamKey(scrim.currentJam ?? 1)
+    : periodKey(scrim.currentPeriod);
+}
+
+export function scoreAt(scrim: Scrim, key: string, team: TeamKey): number {
+  return scrim.scores[key]?.[team] ?? 0;
+}
+
+/** Jams format: the first jam after `jam` in which `team` sits out and keeps score. */
+export function nextOffJam(jam: number, team: TeamKey): number {
+  for (let n = jam + 1; n <= jam + 3; n++) if (offTeam(jamMatchup(n)) === team) return n;
+  return jam + 3;
+}
+
+/**
+ * Default timings for a running order of `count` periods. The periods format starts from the
+ * agreed day (three 20-minute then three 15-minute periods from 11:40, 5-minute breaks) and
+ * carries on with 15-minute periods; the jams format uses 30-minute periods with 10-minute breaks.
+ */
+export function defaultTimings(
+  format: ScrimFormat,
+  count: number,
+): { start: string; minutes: number }[] {
+  const out: { start: string; minutes: number }[] = [];
+  for (let i = 0; i < count; i++) {
+    if (format === 'periods' && i < SCRIM_TIMINGS.length) {
+      out.push({ ...SCRIM_TIMINGS[i] });
+      continue;
+    }
+    const prev = out[i - 1];
+    const minutes = format === 'jams' ? 30 : 15;
+    const gap = format === 'jams' ? 10 : 5;
+    out.push({ start: prev ? addMinutes(prev.start, prev.minutes + gap) : '11:40', minutes });
+  }
+  return out;
+}
+
+/**
+ * A fresh scrim. Passing the current scrim keeps its keepers and, when the format is
+ * unchanged, the times the host already set for periods that still exist.
+ */
+export function createScrim(
+  format: ScrimFormat = 'periods',
+  count: number = DEFAULT_SCRIM_PERIODS[format],
+  previous?: Scrim,
+): Scrim {
+  const n = Math.min(MAX_SCRIM_PERIODS, Math.max(MIN_SCRIM_PERIODS, Math.round(count)));
+  const keep = previous && scrimFormat(previous) === format ? previous.periods : [];
+  const timings = defaultTimings(format, n).map((t, i) =>
+    keep[i]?.start ? { start: keep[i].start!, minutes: keep[i].minutes ?? t.minutes } : t,
+  );
   const scores: Scrim['scores'] = {};
-  SCRIM_SCHEDULE.forEach((p, i) => {
-    scores[periodKey(i + 1)] = { [p.teams[0]]: 0, [p.teams[1]]: 0 };
-  });
+  let periods: ScrimPeriod[];
+  if (format === 'jams') {
+    periods = timings.map((t) => ({ ...t }));
+    scores[jamKey(1)] = jamSeed(1);
+  } else {
+    periods = timings.map((t, i) => {
+      const m = SCRIM_SCHEDULE[i % SCRIM_SCHEDULE.length];
+      scores[periodKey(i + 1)] = { [m.teams[0]]: 0, [m.teams[1]]: 0 };
+      return { teams: [...m.teams], white: m.white, ...t };
+    });
+  }
   return {
+    format,
     currentPeriod: 1,
+    ...(format === 'jams' ? { currentJam: 1 } : {}),
     phase: 'live',
-    periods: SCRIM_SCHEDULE.map((p, i) => ({
-      teams: [...p.teams],
-      white: p.white,
-      ...SCRIM_TIMINGS[i],
-    })),
+    periods,
     scores,
-    keepers: { team1: [], team2: [], team3: [] },
+    keepers: previous?.keepers ?? { team1: [], team2: [], team3: [] },
   };
+}
+
+/** True once any point has been scored: the format and length are then locked. */
+export function scrimHasScores(scrim: Scrim): boolean {
+  return Object.values(scrim.scores).some((s) => Object.values(s).some((v) => (v ?? 0) > 0));
 }
 
 const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
@@ -109,26 +216,40 @@ export interface TeamPeriodView {
   jersey: 'white' | 'black' | null;
 }
 
-/** A team's view of the running order: every period, in order, playing or scoring. */
+/** A team's view of the running order (periods format): every period, playing or scoring. */
 export function teamRunningOrder(scrim: Scrim, team: TeamKey): TeamPeriodView[] {
   return scrim.periods.map((period, i) => {
-    const playing = period.teams.includes(team);
+    const m = periodMatchup(period);
+    const playing = m.teams.includes(team);
     return {
       n: i + 1,
       period,
       playing,
-      opponent: playing ? period.teams.find((t) => t !== team)! : null,
-      jersey: playing ? jerseyOf(period, team) : null,
+      opponent: playing ? m.teams.find((t) => t !== team)! : null,
+      jersey: playing ? jerseyOf(m, team) : null,
     };
   });
 }
 
-export function offTeam(period: ScrimPeriod): TeamKey {
-  return SCRIM_TEAMS.find((t) => !period.teams.includes(t))!;
+/** Jams format: a team's part in one turn of the six-jam rotation (jams 1–6). */
+export function teamJamCycle(team: TeamKey): Omit<TeamPeriodView, 'period'>[] {
+  return SCRIM_SCHEDULE.map((m, i) => {
+    const playing = m.teams.includes(team);
+    return {
+      n: i + 1,
+      playing,
+      opponent: playing ? m.teams.find((t) => t !== team)! : null,
+      jersey: playing ? jerseyOf(m, team) : null,
+    };
+  });
 }
 
-export function jerseyOf(period: ScrimPeriod, team: TeamKey): 'white' | 'black' {
-  return period.white === team ? 'white' : 'black';
+export function offTeam(m: Matchup): TeamKey {
+  return SCRIM_TEAMS.find((t) => !m.teams.includes(t))!;
+}
+
+export function jerseyOf(m: Matchup, team: TeamKey): 'white' | 'black' {
+  return m.white === team ? 'white' : 'black';
 }
 
 /** The team a participant keeps score for, or null if they are not a scrim keeper. */
@@ -136,10 +257,11 @@ export function keeperTeamOf(scrim: Scrim, uid: string): TeamKey | null {
   return SCRIM_TEAMS.find((t) => scrim.keepers[t]?.includes(uid)) ?? null;
 }
 
-/** Period numbers (1-based) in which the given team is off and therefore scoring. */
+/** Periods format: period numbers (1-based) in which the team is off and therefore scoring. */
 export function scoringPeriodsFor(scrim: Scrim, team: TeamKey): number[] {
+  if (scrimFormat(scrim) === 'jams') return [];
   return scrim.periods
-    .map((p, i) => ({ off: offTeam(p), n: i + 1 }))
+    .map((p, i) => ({ off: offTeam(periodMatchup(p)), n: i + 1 }))
     .filter((x) => x.off === team)
     .map((x) => x.n);
 }
@@ -148,7 +270,8 @@ export function periodScore(scrim: Scrim, n: number, team: TeamKey): number {
   return scrim.scores[periodKey(n)]?.[team] ?? 0;
 }
 
-export interface PeriodResult {
+/** One scored matchup: a period (periods format) or a jam (jams format). */
+export interface BoutResult {
   n: number;
   teams: [TeamKey, TeamKey];
   white: TeamKey;
@@ -171,27 +294,46 @@ export interface Standing {
 export interface HeadToHead {
   teams: [TeamKey, TeamKey];
   points: [number, number];
-  periods: number[];
+  /** Period or jam numbers in which the two teams met. */
+  bouts: number[];
   leader: TeamKey | null;
 }
 
 export interface ScrimResults {
-  periods: PeriodResult[];
+  /** What each bout is: W-L-T and the per-bout list count periods or jams. */
+  unit: 'period' | 'jam';
+  bouts: BoutResult[];
   headToHead: HeadToHead[];
   /** Podium order: total points, then points difference, then head-to-head. */
   standings: Standing[];
 }
 
+/** Jams format: the jams that count, in order. Trailing 0–0 jams were never played. */
+export function playedJams(scrim: Scrim): number[] {
+  const last = scrim.currentJam ?? 1;
+  const jams: number[] = [];
+  for (let n = 1; n <= last; n++) if (scrim.scores[jamKey(n)]) jams.push(n);
+  while (jams.length) {
+    const s = scrim.scores[jamKey(jams[jams.length - 1])];
+    if (Object.values(s).some((v) => (v ?? 0) > 0)) break;
+    jams.pop();
+  }
+  return jams;
+}
+
 export function computeScrimResults(scrim: Scrim): ScrimResults {
-  const periods: PeriodResult[] = scrim.periods.map((p, i) => {
-    const n = i + 1;
+  const jams = scrimFormat(scrim) === 'jams';
+  const bout = (n: number, key: string, m: Matchup): BoutResult => {
     const scores: [number, number] = [
-      periodScore(scrim, n, p.teams[0]),
-      periodScore(scrim, n, p.teams[1]),
+      scoreAt(scrim, key, m.teams[0]),
+      scoreAt(scrim, key, m.teams[1]),
     ];
-    const winner = scores[0] > scores[1] ? p.teams[0] : scores[1] > scores[0] ? p.teams[1] : null;
-    return { n, teams: [p.teams[0], p.teams[1]], white: p.white, off: offTeam(p), scores, winner };
-  });
+    const winner = scores[0] > scores[1] ? m.teams[0] : scores[1] > scores[0] ? m.teams[1] : null;
+    return { n, teams: [m.teams[0], m.teams[1]], white: m.white, off: offTeam(m), scores, winner };
+  };
+  const periods: BoutResult[] = jams
+    ? playedJams(scrim).map((n) => bout(n, jamKey(n), jamMatchup(n)))
+    : scrim.periods.map((p, i) => bout(i + 1, periodKey(i + 1), periodMatchup(p)));
 
   const pairs: [TeamKey, TeamKey][] = [
     ['team1', 'team2'],
@@ -199,12 +341,12 @@ export function computeScrimResults(scrim: Scrim): ScrimResults {
     ['team1', 'team3'],
   ];
   const headToHead: HeadToHead[] = pairs.map(([a, b]) => {
-    const h: HeadToHead = { teams: [a, b], points: [0, 0], periods: [], leader: null };
+    const h: HeadToHead = { teams: [a, b], points: [0, 0], bouts: [], leader: null };
     for (const pr of periods) {
       if (pr.teams.includes(a) && pr.teams.includes(b)) {
         h.points[0] += pr.scores[pr.teams.indexOf(a)];
         h.points[1] += pr.scores[pr.teams.indexOf(b)];
-        h.periods.push(pr.n);
+        h.bouts.push(pr.n);
       }
     }
     h.leader = h.points[0] > h.points[1] ? a : h.points[1] > h.points[0] ? b : null;
@@ -251,7 +393,7 @@ export function computeScrimResults(scrim: Scrim): ScrimResults {
     });
   }
 
-  return { periods, headToHead, standings };
+  return { unit: jams ? 'jam' : 'period', bouts: periods, headToHead, standings };
 }
 
 export function ordinal(n: number): string {

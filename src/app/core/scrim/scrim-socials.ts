@@ -88,7 +88,10 @@ export function drawTeamCard(
   const stats: [string, string][] = [
     ['POINTS', `${standing.pointsFor}`],
     ['+/-', `${standing.diff > 0 ? '+' : ''}${standing.diff}`],
-    ['W-L-T', `${standing.won}-${standing.lost}-${standing.tied}`],
+    [
+      results.unit === 'jam' ? 'JAMS W-L-T' : 'W-L-T',
+      `${standing.won}-${standing.lost}-${standing.tied}`,
+    ],
   ];
   const gap = 28;
   const sw = (SOCIAL_W - M * 2 - gap * 2) / 3;
@@ -102,47 +105,74 @@ export function drawTeamCard(
     fitText(ctx, value, x + 28, 580, sw - 56, 72, 36, '700', MONO);
   });
 
-  // Periods played
-  const played = results.periods.filter((p) => p.teams.includes(team));
+  // Periods played, or (jams format) the head-to-head against each opponent
+  const jams = results.unit === 'jam';
+  const rows = jams
+    ? results.headToHead
+        .filter((h) => h.teams.includes(team))
+        .map((h) => {
+          const me = h.teams.indexOf(team);
+          return {
+            label: `${h.bouts.length} jams`,
+            white: null as boolean | null,
+            opp: h.teams[1 - me],
+            mine: h.points[me],
+            theirs: h.points[1 - me],
+            result: h.leader === team ? 'W' : h.leader === null ? 'T' : 'L',
+          };
+        })
+    : results.bouts
+        .filter((p) => p.teams.includes(team))
+        .map((p) => {
+          const me = p.teams.indexOf(team);
+          return {
+            label: `P${p.n}`,
+            white: p.white === team,
+            opp: p.teams[1 - me],
+            mine: p.scores[me],
+            theirs: p.scores[1 - me],
+            result: p.winner === team ? 'W' : p.winner === null ? 'T' : 'L',
+          };
+        });
   let y = 690;
   ctx.fillStyle = C.navy;
   ctx.font = `700 24px ${MONO}`;
-  ctx.fillText('PERIODS', M, y);
+  ctx.fillText(jams ? 'HEAD TO HEAD · JAMS' : 'PERIODS', M, y);
   y += 24;
-  const rowH = 74;
-  played.forEach((p, i) => {
-    const me = p.teams.indexOf(team);
-    const opp = p.teams[1 - me];
+  // Long running orders shrink the rows so the roster still fits.
+  const rowH = Math.min(74, Math.floor(420 / Math.max(1, rows.length)));
+  const k = rowH / 74;
+  rows.forEach((r, i) => {
     const top = y + i * rowH;
     ctx.fillStyle = i % 2 ? C.cream : C.white;
     ctx.fillRect(M, top, SOCIAL_W - M * 2, rowH);
-    const mid = top + rowH / 2 + 11;
+    const mid = top + rowH / 2 + 11 * k;
     ctx.fillStyle = C.muted;
-    ctx.font = `700 26px ${MONO}`;
-    ctx.fillText(`P${p.n}`, M + 24, mid);
-    // jersey dot
-    ctx.beginPath();
-    ctx.arc(M + 112, top + rowH / 2, 13, 0, Math.PI * 2);
-    ctx.fillStyle = p.white === team ? C.white : C.navy;
-    ctx.fill();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = C.navy;
-    ctx.stroke();
+    ctx.font = `700 ${Math.round(26 * k)}px ${MONO}`;
+    ctx.fillText(r.label, M + 24, mid);
+    if (r.white !== null) {
+      ctx.beginPath();
+      ctx.arc(M + 112, top + rowH / 2, 13 * k, 0, Math.PI * 2);
+      ctx.fillStyle = r.white ? C.white : C.navy;
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = C.navy;
+      ctx.stroke();
+    }
     ctx.fillStyle = C.navy;
-    fitText(ctx, `vs ${name(opp)}`, M + 145, mid, 470, 34, 22, '600', DISPLAY);
-    const result = p.winner === team ? 'W' : p.winner === null ? 'T' : 'L';
+    fitText(ctx, `vs ${name(r.opp)}`, M + 145, mid, 470, Math.round(34 * k), 16, '600', DISPLAY);
     ctx.textAlign = 'right';
-    ctx.font = `700 36px ${MONO}`;
-    ctx.fillText(`${p.scores[me]} – ${p.scores[1 - me]}`, SOCIAL_W - M - 100, mid);
-    ctx.fillStyle = result === 'W' ? C.orange : C.muted;
-    ctx.font = `700 34px ${DISPLAY}`;
-    ctx.fillText(result, SOCIAL_W - M - 28, mid);
+    ctx.font = `700 ${Math.round(36 * k)}px ${MONO}`;
+    ctx.fillText(`${r.mine} – ${r.theirs}`, SOCIAL_W - M - 100, mid);
+    ctx.fillStyle = r.result === 'W' ? C.orange : C.muted;
+    ctx.font = `700 ${Math.round(34 * k)}px ${DISPLAY}`;
+    ctx.fillText(r.result, SOCIAL_W - M - 28, mid);
     ctx.textAlign = 'left';
   });
   ctx.strokeStyle = C.navy;
   ctx.lineWidth = 4;
-  ctx.strokeRect(M, y, SOCIAL_W - M * 2, rowH * played.length);
-  y += rowH * played.length + 70;
+  ctx.strokeRect(M, y, SOCIAL_W - M * 2, rowH * rows.length);
+  y += rowH * rows.length + 70;
 
   // Roster
   const players = session.teams[team]?.players ?? [];

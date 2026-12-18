@@ -20,6 +20,9 @@ service cloud.firestore {
 
       allow update: if request.auth != null
         && isScrimKeeperUpdate(request, resource);
+
+      allow update: if request.auth != null
+        && isScrimJamChange(request, resource);
     }
 
     function isJoinUpdate(req, res) {
@@ -54,14 +57,21 @@ service cloud.firestore {
         && newData.get('scrim', null) == data.get('scrim', null);
     }
 
-    // Scrim: a keeper may score only while their own team is the one sitting
-    // out, only the two playing teams, only the current period, one point at a time.
+    // The scores entry being played: 'pN' for a period, 'jN' for a jam.
+    function currentScrimKey(scrim) {
+      return scrim.get('format', 'periods') == 'jams'
+        ? 'j' + string(scrim.get('currentJam', 1))
+        : 'p' + string(scrim.currentPeriod);
+    }
+
+    // Scrim: a keeper may score only while their own team is the one sitting out,
+    // only the two playing teams, only the current period or jam, one point at a time.
     function isScrimKeeperUpdate(req, res) {
       let uid = req.auth.uid;
       let data = res.data;
       let newData = req.resource.data;
       let scrim = data.get('scrim', null);
-      let p = scrim == null ? '' : 'p' + string(scrim.currentPeriod);
+      let p = scrim == null ? '' : currentScrimKey(scrim);
       return scrim != null
         && scrim.phase == 'live'
         && newData.diff(data).affectedKeys().hasOnly(['scrim'])
@@ -71,7 +81,41 @@ service cloud.firestore {
         && validScrimScoreChange(scrim.scores[p], newData.scrim.scores[p]);
     }
 
-    // The off team is the one with no score entry in the period.
+    // Jams format: the team keeping score this jam may move one jam on (handing over to
+    // the next scorers) or one jam back. A jam reached for the first time must start at
+    // 0-0 for exactly the two teams the rotation puts on track.
+    function isScrimJamChange(req, res) {
+      let uid = req.auth.uid;
+      let data = res.data;
+      let newData = req.resource.data;
+      let scrim = data.get('scrim', null);
+      let cur = scrim == null ? 0 : scrim.get('currentJam', 1);
+      let next = newData.get('scrim', {}).get('currentJam', 0);
+      return scrim != null
+        && scrim.get('format', 'periods') == 'jams'
+        && scrim.phase == 'live'
+        && newData.diff(data).affectedKeys().hasOnly(['scrim'])
+        && newData.scrim.diff(scrim).affectedKeys().hasOnly(['currentJam', 'scores'])
+        && keeperIsOff(uid, scrim.keepers, scrim.scores['j' + string(cur)])
+        && (next == cur + 1 || (next == cur - 1 && next >= 1))
+        && jamScoresOk(scrim.scores, newData.scrim.scores, next);
+    }
+
+    function jamScoresOk(oldS, newS, n) {
+      let k = 'j' + string(n);
+      return k in oldS
+        ? newS == oldS
+        : newS.diff(oldS).affectedKeys().hasOnly([k]) && newS[k] == jamSeed(n);
+    }
+
+    // Matches jamSeed in src/app/core/scrim/scrim.ts: A v B, B v C, C v A, repeating.
+    function jamSeed(n) {
+      let i = (n - 1) % 3;
+      return i == 0 ? {'team1': 0, 'team2': 0}
+        : (i == 1 ? {'team2': 0, 'team3': 0} : {'team3': 0, 'team1': 0});
+    }
+
+    // The off team is the one with no score entry in the period or jam.
     function keeperIsOff(uid, keepers, scores) {
       return (uid in keepers.team1 && !('team1' in scores))
         || (uid in keepers.team2 && !('team2' in scores))
