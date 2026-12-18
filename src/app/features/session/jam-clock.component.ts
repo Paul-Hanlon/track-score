@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, input, signal } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { CrewService } from '../../core/services/crew.service';
 import { SessionService } from '../../core/services/session.service';
@@ -13,6 +13,7 @@ import { ClockSettingsComponent } from './clock-settings.component';
   selector: 'app-jam-clock',
   imports: [MatIconModule, ClockSettingsComponent],
   styleUrl: './jam-clock.component.scss',
+  host: { '[class.inline]': 'inline()' },
   template: `
     @if (crew.hasJamTimer() && !crew.amJamTimer() && crew.view(); as v) {
       <section
@@ -101,6 +102,8 @@ import { ClockSettingsComponent } from './clock-settings.component';
   `,
 })
 export class JamClockComponent {
+  /** Officials: just the readout, sitting in the period bar's row. */
+  inline = input(false);
   crew = inject(CrewService);
   sessions = inject(SessionService);
   settingsOpen = signal(false);

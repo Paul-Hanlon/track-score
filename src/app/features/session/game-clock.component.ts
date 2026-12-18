@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { SessionService } from '../../core/services/session.service';
 import { periodTimeLabel } from '../../core/scrim/scrim';
@@ -16,10 +16,15 @@ import { CrewService } from '../../core/services/crew.service';
           <strong>{{ g.currentPeriod }}</strong>
           <span class="of">/ {{ g.periods.length }}</span>
         </div>
-        @if (time(); as t) {
-          <span class="time" data-testid="game-period-time">{{ t }}</span>
+        @if (showTime()) {
+          @if (time(); as t) {
+            <span class="time" data-testid="game-period-time">{{ t }}</span>
+          }
         }
-        <strong class="jam" data-testid="game-jam">Jam {{ g.currentJam }}</strong>
+        @if (showJam()) {
+          <strong class="jam" data-testid="game-jam">Jam {{ g.currentJam }}</strong>
+        }
+        <ng-content />
       </div>
     }
   `,
@@ -73,6 +78,8 @@ import { CrewService } from '../../core/services/crew.service';
 })
 export class GamePeriodBarComponent {
   private sessionService = inject(SessionService);
+  showTime = input(true);
+  showJam = input(true);
   game = computed(() => this.sessionService.currentSession()?.game ?? null);
   time = computed(() => {
     const g = this.game();

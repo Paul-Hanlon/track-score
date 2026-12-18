@@ -1,0 +1,12 @@
+/* Officials (jam timer, penalty trackers): period, jam and clock on one row. */
+.one-row {
+  padding: 6px var(--space-md);
+
+  .row-jam {
+    margin-left: auto;
+    font-family: var(--font-mono);
+    font-size: 0.875rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+}

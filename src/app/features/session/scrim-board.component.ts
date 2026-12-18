@@ -29,6 +29,7 @@ import { CrewService } from '../../core/services/crew.service';
 
 @Component({
   selector: 'app-scrim-board',
+  styleUrl: './scrim-board-official.scss',
   host: { '[class.official]': 'official()' },
   imports: [
     MatIconModule,
@@ -52,28 +53,44 @@ import { CrewService } from '../../core/services/crew.service';
           @let jam = scrim.currentJam ?? 1;
           @let periodJam = scrim.periodJam ?? 1;
 
-          <div class="period-bar">
-            <div class="period-count" data-testid="scrim-period">
-              <span class="period-label">Period</span>
-              <strong>{{ n }}</strong>
-              <span class="period-of">/ {{ scrim.periods.length }}</span>
-            </div>
-            <div class="period-off">
-              @if (timeLabel(period); as time) {
-                <span class="period-time" data-testid="scrim-period-time">{{ time }}</span>
+          @if (official()) {
+            <!-- Officials: period, jam and clock in one row; the crewing team is in the score bar -->
+            <div class="period-bar one-row">
+              <div class="period-count" data-testid="scrim-period">
+                <span class="period-label">Period</span>
+                <strong>{{ n }}</strong>
+                <span class="period-of">/ {{ scrim.periods.length }}</span>
+              </div>
+              @if (!crew.hasJamTimer() || crew.amJamTimer()) {
+                <b class="row-jam" data-testid="scrim-jam">Jam {{ isJams() ? jam : periodJam }}</b>
+              } @else {
+                <app-jam-clock [inline]="true" />
               }
-              <span class="off-line">
-                <mat-icon>edit_note</mat-icon>
-                <span>
-                  <b data-testid="scrim-jam">Jam {{ isJams() ? jam : periodJam }}</b> ·
-                  {{ name(offTeam(m)) }} crewing</span
-                >
-              </span>
             </div>
-            <div class="room-code-tag">{{ s.roomCode }}</div>
-          </div>
+          } @else {
+            <div class="period-bar">
+              <div class="period-count" data-testid="scrim-period">
+                <span class="period-label">Period</span>
+                <strong>{{ n }}</strong>
+                <span class="period-of">/ {{ scrim.periods.length }}</span>
+              </div>
+              <div class="period-off">
+                @if (timeLabel(period); as time) {
+                  <span class="period-time" data-testid="scrim-period-time">{{ time }}</span>
+                }
+                <span class="off-line">
+                  <mat-icon>edit_note</mat-icon>
+                  <span>
+                    <b data-testid="scrim-jam">Jam {{ isJams() ? jam : periodJam }}</b> ·
+                    {{ name(offTeam(m)) }} crewing</span
+                  >
+                </span>
+              </div>
+              <div class="room-code-tag">{{ s.roomCode }}</div>
+            </div>
 
-          <app-jam-clock />
+            <app-jam-clock />
+          }
 
           @if (official()) {
             <app-score-bar />
@@ -439,7 +456,7 @@ import { CrewService } from '../../core/services/crew.service';
 })
 export class ScrimBoardComponent {
   sessionService = inject(SessionService);
-  private crew = inject(CrewService);
+  crew = inject(CrewService);
   /** Jam timer and penalty trackers get their own page below: one line of all three scores. */
   official = computed(() => this.crew.amJamTimer() || this.crew.amPenaltyTracker());
   session = this.sessionService.currentSession;

@@ -95,3 +95,37 @@
   font-family: var(--font-mono);
   font-size: 0.8125rem;
 }
+
+/* Officials: the readout joins the period bar's row. */
+:host(.inline) {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: auto;
+
+  .clock {
+    padding: 2px 8px;
+    border: none;
+    border-radius: var(--radius-chip);
+    background: none;
+  }
+
+  .clock.warning {
+    background: var(--color-primary);
+  }
+
+  .readout {
+    justify-content: flex-end;
+    gap: var(--space-sm);
+  }
+
+  .label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .time {
+    font-size: 1.5rem;
+  }
+}

@@ -57,11 +57,20 @@ import { ScoreBarComponent, TEAM_COLOURS } from './score-bar.component';
       @if (s.scrim) {
         <app-scrim-board />
       } @else {
-        <app-game-period-bar />
-        <app-jam-clock />
         @if (crew.amJamTimer() || crew.amPenaltyTracker()) {
+          <!-- Officials: period, jam and clock in one row, then the scores -->
+          <app-game-period-bar
+            [showTime]="false"
+            [showJam]="!crew.hasJamTimer() || crew.amJamTimer()"
+          >
+            @if (crew.hasJamTimer() && !crew.amJamTimer()) {
+              <app-jam-clock [inline]="true" />
+            }
+          </app-game-period-bar>
           <app-score-bar />
         } @else {
+          <app-game-period-bar />
+          <app-jam-clock />
           <div class="scoreboard" [class.three-team]="!!s.teams.team3">
             @if (s.teams.team3 && roomCode()) {
               <div class="room-code-pill">{{ roomCode() }}</div>
