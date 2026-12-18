@@ -157,6 +157,14 @@ export function jamSeed(n: number, perTurn = 1): Partial<Record<TeamKey, number>
   return { [m.teams[0]]: 0, [m.teams[1]]: 0 };
 }
 
+/**
+ * Jams format: turns before the rotation repeats. Six while teams swap between two tops (each
+ * pair meets once in each), three when every team keeps its own top.
+ */
+export function jamCycleTurns(scrim: Scrim | null | undefined): number {
+  return scrimTops(scrim).count === 3 ? 3 : 6;
+}
+
 /** "J3" for one jam a turn, or the turn's jams, e.g. "J3–4". */
 export function turnLabel(turn: number, perTurn: number): string {
   const first = (turn - 1) * perTurn + 1;
@@ -329,7 +337,7 @@ export function teamJamCycle(
 ): (Omit<TeamPeriodView, 'period'> & { label: string })[] {
   const tops = scrimTops(scrim);
   const k = jamsPerTurn(scrim);
-  return SCRIM_SCHEDULE.map((m, i) => {
+  return SCRIM_SCHEDULE.slice(0, jamCycleTurns(scrim)).map((m, i) => {
     const playing = m.teams.includes(team);
     return {
       n: i + 1,

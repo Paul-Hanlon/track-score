@@ -399,6 +399,8 @@ test.describe('Scrim', () => {
     await expect(host.getByTestId('top-slot')).toHaveCount(3);
     await host.getByRole('button', { name: 'Team C: Blue' }).click();
     await expect(host.getByTestId('top-slot').nth(2)).toContainText('Team C · Blue');
+    await expect(host.getByTestId('jam-rotation')).toContainText('repeats every 3 jams');
+    await expect(host.getByTestId('jam-rotation').locator('li')).toHaveCount(3);
 
     const ann = await joinAs(browser, 'Ann', roomCode);
     const cat = await joinAs(browser, 'Cat', roomCode);

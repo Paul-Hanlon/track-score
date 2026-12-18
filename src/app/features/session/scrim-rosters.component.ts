@@ -20,6 +20,7 @@ import {
   scrimTeamName,
   teamJamCycle,
   jamsPerTurn,
+  jamCycleTurns,
   teamRunningOrder,
 } from '../../core/scrim/scrim';
 import { BrandHeaderComponent } from '../../shared/components/brand-header.component';
@@ -103,7 +104,7 @@ import { BrandHeaderComponent } from '../../shared/components/brand-header.compo
                       }
                     </ol>
                     <p class="count">
-                      Repeats every {{ 6 * perTurn() }} jams, right through
+                      Repeats every {{ cycleTurns() * perTurn() }} jams, right through
                       {{ scrim.periods.length }}
                       {{ scrim.periods.length === 1 ? 'period' : 'periods' }}
                       @if (periodTimes(); as times) {
@@ -466,6 +467,7 @@ export class ScrimRostersComponent implements OnInit, OnDestroy {
   }
 
   perTurn = computed(() => jamsPerTurn(this.session()?.scrim));
+  cycleTurns = computed(() => jamCycleTurns(this.session()?.scrim));
 
   periodTimes = computed(() =>
     (this.session()?.scrim?.periods ?? []).map(periodTimeLabel).filter(Boolean).join(', '),

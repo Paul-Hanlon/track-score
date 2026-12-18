@@ -6,6 +6,7 @@ import {
   DEFAULT_SCRIM_PERIODS,
   MAX_JAMS_PER_TURN,
   jamsPerTurn,
+  jamCycleTurns,
   turnLabel,
   MAX_SCRIM_PERIODS,
   MIN_SCRIM_PERIODS,
@@ -132,9 +133,11 @@ import {
 
         @if (jams()) {
           <div class="rotation" data-testid="jam-rotation">
-            <span class="sub">Jam rotation · repeats every {{ 6 * perTurn() }} jams</span>
+            <span class="sub"
+              >Jam rotation · repeats every {{ rotation().length * perTurn() }} jams</span
+            >
             <ol>
-              @for (m of rotation; track $index; let i = $index) {
+              @for (m of rotation(); track $index; let i = $index) {
                 <li>
                   <span class="pn">{{ turnLabel(i + 1, perTurn()) }}</span>
                   <span class="match">
@@ -431,7 +434,7 @@ export class ScrimRunningOrderComponent {
 
   min = MIN_SCRIM_PERIODS;
   max = MAX_SCRIM_PERIODS;
-  rotation = SCRIM_SCHEDULE;
+  rotation = computed(() => SCRIM_SCHEDULE.slice(0, jamCycleTurns(this.scrim())));
   matchup = periodMatchup;
   off = offTeam;
   timeLabel = periodTimeLabel;

@@ -22,6 +22,7 @@ import {
   teamJamCycle,
   turnLabel,
   jamsPerTurn,
+  jamCycleTurns,
   scrimTops,
   topFor,
   withColour,
@@ -329,11 +330,14 @@ describe('top colours', () => {
     expect(withCount(tops, 2).colours).toEqual(['white', 'black']);
     const scrim = createScrim('jams');
     scrim.tops = tops;
-    expect(
-      teamJamCycle(scrim, 'team3')
-        .filter((g) => g.playing)
-        .map((g) => g.top!.key),
-    ).toEqual(['red', 'red', 'red', 'red']);
+    // Nobody swaps, so the rotation repeats after three turns
+    expect(jamCycleTurns(scrim)).toBe(3);
+    expect(teamJamCycle(scrim, 'team3').map((g) => (g.playing ? g.top!.key : 'off'))).toEqual([
+      'off',
+      'red',
+      'red',
+    ]);
+    expect(jamCycleTurns(createScrim('jams'))).toBe(6);
   });
 
   it('repairs bad or missing settings', () => {
