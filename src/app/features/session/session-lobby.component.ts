@@ -9,9 +9,9 @@ import { SessionService } from '../../core/services/session.service';
 import { AuthService } from '../../core/services/auth.service';
 import { AnalyticsService } from '../../core/services/analytics.service';
 import { TeamConfigComponent } from './team-config.component';
-import { ScrimSetupComponent } from './scrim-setup.component';
+import { ScrimPosterComponent } from './scrim-poster.component';
 import { TeamKey } from '../../core/models/session.model';
-import { SCRIM_TEAMS, keeperTeamOf, scrimTeamName } from '../../core/scrim/scrim';
+import { SCRIM_TEAMS, keeperTeamOf, scrimHasScores, scrimTeamName } from '../../core/scrim/scrim';
 import { BrandHeaderComponent } from '../../shared/components/brand-header.component';
 
 @Component({
@@ -24,7 +24,7 @@ import { BrandHeaderComponent } from '../../shared/components/brand-header.compo
     MatSnackBarModule,
     TeamConfigComponent,
     BrandHeaderComponent,
-    ScrimSetupComponent,
+    ScrimPosterComponent,
   ],
   template: `
     <app-brand-header [tagline]="session()?.scrim ? 'scrim lobby' : 'session lobby'">
@@ -35,6 +35,7 @@ import { BrandHeaderComponent } from '../../shared/components/brand-header.compo
 
     @if (session(); as s) {
       <main class="lobby-container">
+        @if (!s.scrim) {
         <section class="room-code-hero">
           <span class="kicker-light">Room code</span>
           <div class="room-code">{{ s.roomCode }}</div>
@@ -47,9 +48,10 @@ import { BrandHeaderComponent } from '../../shared/components/brand-header.compo
             </button>
           </div>
         </section>
+        }
 
         @if (s.scrim) {
-          <app-scrim-setup />
+          <app-scrim-poster />
         } @else {
           <div class="teams-row">
             <article class="team-card">
@@ -183,8 +185,13 @@ import { BrandHeaderComponent } from '../../shared/components/brand-header.compo
 
         <div class="actions">
           <button type="button" class="pill pill-primary" (click)="goToScoreboard()">
-            <mat-icon>scoreboard</mat-icon>
-            Go to Scoreboard
+            @if (s.scrim && !scrimStarted()) {
+              <mat-icon>sports</mat-icon>
+              Start scrim
+            } @else {
+              <mat-icon>scoreboard</mat-icon>
+              Go to Scoreboard
+            }
           </button>
           <button type="button" class="pill pill-warn" (click)="closeSession()">
             <mat-icon>cancel</mat-icon>
@@ -410,6 +417,17 @@ export class SessionLobbyComponent implements OnInit, OnDestroy {
   };
 
   scrimTeams = SCRIM_TEAMS;
+
+  scrimStarted = computed(() => {
+    const scrim = this.session()?.scrim;
+    return (
+      !!scrim &&
+      (scrimHasScores(scrim) ||
+        scrim.phase === 'finished' ||
+        scrim.currentPeriod > 1 ||
+        (scrim.currentJam ?? 1) > 1)
+    );
+  });
 
   participantList = computed(() => {
     const session = this.session();

@@ -98,8 +98,8 @@ import { BrandHeaderComponent } from '../../shared/components/brand-header.compo
           <span class="action-kicker">Scrim</span>
           <h2>3-team scrim</h2>
           <p>
-            Six periods, every team plays four and meets each other team twice. The team that's off
-            keeps score from their own phones.
+            Three teams round-robin, by period or jam by jam. The team that's off keeps score from
+            their own phones. Share one QR code and everyone's in.
           </p>
         </div>
         <button type="button" class="pill pill-ink" (click)="createScrim()">

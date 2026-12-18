@@ -45,6 +45,17 @@ async function expectPeriod(page: Page, n: number): Promise<void> {
   await expect(page.getByTestId('scrim-period').locator('strong')).toHaveText(String(n));
 }
 
+/** Opens one of the lobby poster's editors (a team, the running order or the tops) in its sheet. */
+async function openSheet(host: Page, name: string): Promise<void> {
+  await host.getByRole('button', { name, exact: true }).click();
+  await expect(host.getByRole('dialog')).toBeVisible();
+}
+
+async function closeSheet(host: Page): Promise<void> {
+  await host.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
+  await expect(host.getByRole('dialog')).toHaveCount(0);
+}
+
 test.describe('Scrim', () => {
   test('three teams, six periods: off team scores, host advances, results at the end', async ({
     browser,
@@ -59,7 +70,14 @@ test.describe('Scrim', () => {
     await host.waitForURL('**/lobby');
     const roomCode = (await host.locator('.room-code').textContent())!.trim();
 
-    await expect(host.getByTestId('scrim-team-card')).toHaveCount(3);
+    // The lobby is one poster: three teams, the running order, the tops and a QR code to join
+    await expect(host.getByTestId('poster-team')).toHaveCount(3);
+    await expect(host.getByTestId('poster-order').locator('li')).toHaveCount(6);
+    await expect(host.getByTestId('poster-order').locator('li').first()).toContainText('11:40');
+    await expect(host.getByTestId('join-qr')).toBeVisible();
+    await expect(host.getByRole('button', { name: 'Start scrim' })).toBeVisible();
+
+    await openSheet(host, 'Edit running order');
     await expect(host.getByTestId('scrim-schedule').locator('li')).toHaveCount(6);
     // Default timings from the day plan, editable by the host
     const timings = host.getByTestId('period-timing');
@@ -70,6 +88,9 @@ test.describe('Scrim', () => {
     await expect(timings.nth(5)).toContainText('→ 13:50');
     await timings.nth(1).getByLabel('Period 2 first whistle').fill('12:10');
     await expect(timings.nth(1)).toContainText('→ 12:30');
+    await closeSheet(host);
+    await expect(host.getByTestId('poster-order').locator('li').nth(1)).toContainText('12:10');
+    await openSheet(host, 'Edit tops');
     // Host picks red instead of white for the first top
     await expect(host.getByTestId('scrim-tops')).toContainText(
       '2 colours · teams swap between two',
@@ -80,15 +101,20 @@ test.describe('Scrim', () => {
       'aria-pressed',
       'true',
     );
+    await closeSheet(host);
+    await expect(host.getByTestId('poster-tops')).toContainText('Red');
     // No standard-session controls
     await expect(host.getByRole('button', { name: /Add Team 3/ })).toHaveCount(0);
     await expect(host.getByText('Team Colour')).toHaveCount(0);
 
     // Name team A so we can see names flow through
+    await openSheet(host, 'Edit Team A');
     await host.getByRole('button', { name: 'Name team A' }).click();
-    await host.getByTestId('scrim-team-card').first().getByLabel('Team Name').fill('Rockets');
-    await host.getByTestId('scrim-team-card').first().getByLabel('Team Name').blur();
-    await expect(host.getByTestId('scrim-schedule').locator('li').first()).toContainText('Rockets');
+    await host.getByTestId('scrim-team-card').getByLabel('Team Name').fill('Rockets');
+    await host.getByTestId('scrim-team-card').getByLabel('Team Name').blur();
+    await expect(host.getByRole('dialog')).toHaveAccessibleName('Rockets');
+    await closeSheet(host);
+    await expect(host.getByTestId('poster-team').first()).toContainText('Rockets');
 
     // --- One scorer from each team joins and is assigned at the start ---
     const scorerA = await joinAs(browser, 'Ann', roomCode);
@@ -97,9 +123,7 @@ test.describe('Scrim', () => {
     await assignScorer(host, 'Ann', 'Rockets');
     await assignScorer(host, 'Ben', 'Team B');
     await assignScorer(host, 'Cat', 'Team C');
-    await expect(host.getByTestId('scrim-team-card').nth(2).locator('.chip-keeper')).toContainText(
-      'Cat',
-    );
+    await expect(host.getByTestId('poster-team').nth(2)).toContainText('Scorers: Cat');
 
     // --- Period 1: A v B, C is off and scoring ---
     await expectPeriod(scorerC, 1);
@@ -269,9 +293,9 @@ test.describe('Scrim', () => {
     await assignScorer(host, 'Cat', 'Team C');
     await expect(scorerC.locator('app-score-controls')).toHaveCount(2, { timeout: 5000 });
 
+    await openSheet(host, 'Edit Team C');
     await host
       .getByTestId('scrim-team-card')
-      .nth(2)
       .getByRole('button', { name: 'Remove scorer' })
       .click();
     await expect(scorerC.locator('app-score-controls')).toHaveCount(0, { timeout: 5000 });
@@ -291,27 +315,37 @@ test.describe('Scrim', () => {
     const roomCode = (await host.locator('.room-code').textContent())!.trim();
 
     // Host pastes rosters (number first, one per line)
+    await openSheet(host, 'Edit Team A');
     await host
       .getByLabel('Add players to Team A')
       .fill('12 Jane Smith\n#7 Ruth Less\nNo Number Nell');
     await host.getByRole('button', { name: 'Add 3 players' }).click();
-    const cardA = host.getByTestId('scrim-team-card').first();
-    await expect(cardA).toContainText('Players (3)');
-    await cardA.getByRole('button', { name: 'Remove No Number Nell' }).click();
-    await expect(cardA).toContainText('Players (2)');
+    const card = host.getByTestId('scrim-team-card');
+    await expect(card).toContainText('Players (3)');
+    await card.getByRole('button', { name: 'Remove No Number Nell' }).click();
+    await expect(card).toContainText('Players (2)');
+    await closeSheet(host);
+    await expect(host.getByTestId('poster-team').first()).toContainText('2 players');
+    await openSheet(host, 'Edit Team B');
     await host.getByLabel('Add players to Team B').fill('99 Bo Blocker');
     await host.getByRole('button', { name: 'Add 1 player' }).click();
-    const cardB = host.getByTestId('scrim-team-card').nth(1);
-    await expect(cardB).toContainText('Bo Blocker');
+    await expect(card).toContainText('Bo Blocker');
+    await closeSheet(host);
 
     // One tap moves a player across teams, and back again
-    await cardA.getByRole('button', { name: 'Move Ruth Less to Team B' }).click();
-    await expect(cardA).toContainText('Players (1)');
-    await expect(cardB).toContainText('Players (2)');
-    await expect(cardB).toContainText('Ruth Less');
-    await cardB.getByRole('button', { name: 'Move Ruth Less to Team A' }).click();
-    await expect(cardA).toContainText('Players (2)');
-    await expect(cardB).toContainText('Players (1)');
+    const blocks = host.getByTestId('poster-team');
+    await openSheet(host, 'Edit Team A');
+    await card.getByRole('button', { name: 'Move Ruth Less to Team B' }).click();
+    await expect(card).toContainText('Players (1)');
+    await closeSheet(host);
+    await expect(blocks.nth(1)).toContainText('2 players');
+    await openSheet(host, 'Edit Team B');
+    await expect(card).toContainText('Ruth Less');
+    await card.getByRole('button', { name: 'Move Ruth Less to Team A' }).click();
+    await expect(card).toContainText('Players (1)');
+    await closeSheet(host);
+    await expect(blocks.first()).toContainText('2 players');
+    await expect(blocks.nth(1)).toContainText('1 player');
 
     // A newcomer joins and lands on the rosters, not the scoreboard
     const ctx = await browser.newContext();
@@ -374,6 +408,7 @@ test.describe('Scrim', () => {
     const roomCode = (await host.locator('.room-code').textContent())!.trim();
 
     // Switch the running order to jams and add a third period
+    await openSheet(host, 'Edit running order');
     const schedule = host.getByTestId('scrim-schedule');
     await expect(host.getByRole('radio', { name: 'By period' })).toHaveAttribute(
       'aria-checked',
@@ -389,18 +424,29 @@ test.describe('Scrim', () => {
     await expect(host.getByTestId('period-count')).toHaveText('3');
     await expect(host.getByTestId('period-timing')).toHaveCount(3);
     await expect(host.getByLabel('Period 3 first whistle')).toHaveValue('13:00');
-    await expect(host.getByTestId('scrim-team-card').nth(2)).toContainText(
+    await closeSheet(host);
+    await expect(host.getByTestId('scrim-poster')).toContainText(
+      '3 periods · teams rotate every jam',
+    );
+    await openSheet(host, 'Edit Team C');
+    await expect(host.getByTestId('scrim-team-card')).toContainText(
       'every 3rd jam, starting jam 1',
     );
+    await closeSheet(host);
 
     // Three top colours: every team keeps its own, Team C in blue
+    await openSheet(host, 'Edit tops');
     await host.getByRole('radio', { name: '3 colours' }).click();
     await expect(host.getByTestId('scrim-tops')).toContainText('each team keeps its own top');
     await expect(host.getByTestId('top-slot')).toHaveCount(3);
     await host.getByRole('button', { name: 'Team C: Blue' }).click();
     await expect(host.getByTestId('top-slot').nth(2)).toContainText('Team C · Blue');
+    await closeSheet(host);
+    await expect(host.getByTestId('poster-order').locator('li')).toHaveCount(3);
+    await openSheet(host, 'Edit running order');
     await expect(host.getByTestId('jam-rotation')).toContainText('repeats every 3 jams');
     await expect(host.getByTestId('jam-rotation').locator('li')).toHaveCount(3);
+    await closeSheet(host);
 
     const ann = await joinAs(browser, 'Ann', roomCode);
     const cat = await joinAs(browser, 'Cat', roomCode);
@@ -490,6 +536,7 @@ test.describe('Scrim', () => {
     const roomCode = (await host.locator('.room-code').textContent())!.trim();
 
     // Not offered for period scrims
+    await openSheet(host, 'Edit running order');
     await expect(host.getByRole('button', { name: 'More jams in a row' })).toHaveCount(0);
     await host.getByRole('radio', { name: 'By jam' }).click();
     await expect(host.getByTestId('jams-per-turn')).toHaveText('1');
@@ -499,9 +546,12 @@ test.describe('Scrim', () => {
     await expect(schedule.getByRole('heading')).toContainText('teams rotate every 2 jams');
     await expect(host.getByTestId('jam-rotation')).toContainText('repeats every 12 jams');
     await expect(host.getByTestId('jam-rotation').locator('li').nth(1)).toContainText('J3–4');
-    await expect(host.getByTestId('scrim-team-card').nth(0)).toContainText(
+    await closeSheet(host);
+    await openSheet(host, 'Edit Team A');
+    await expect(host.getByTestId('scrim-team-card')).toContainText(
       '2 jams in a row every 6, starting jam 3',
     );
+    await closeSheet(host);
 
     const ann = await joinAs(browser, 'Ann', roomCode);
     const cat = await joinAs(browser, 'Cat', roomCode);
@@ -528,6 +578,7 @@ test.describe('Scrim', () => {
     await expect(cat.getByTestId('scrim-duty')).toContainText('you score jam 7');
 
     // Locked once scoring has started
+    await openSheet(host, 'Edit running order');
     await expect(host.getByRole('button', { name: 'More jams in a row' })).toBeDisabled();
     await hostCtx.close();
   });

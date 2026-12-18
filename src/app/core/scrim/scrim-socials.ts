@@ -14,7 +14,7 @@ import {
 export const SOCIAL_W = 1080;
 export const SOCIAL_H = 1350;
 
-const C = {
+export const C = {
   navy: '#0b1026',
   navyLight: '#1c2450',
   cream: '#f4f1e9',
@@ -25,8 +25,8 @@ const C = {
   muted: '#6a6f85',
   border: '#d9d4c4',
 };
-const DISPLAY = "'Space Grotesk', system-ui, sans-serif";
-const MONO = "'JetBrains Mono', ui-monospace, monospace";
+export const DISPLAY = "'Space Grotesk', system-ui, sans-serif";
+export const MONO = "'JetBrains Mono', ui-monospace, monospace";
 
 export interface SocialImage {
   key: string;
@@ -314,12 +314,12 @@ export function drawPodiumCard(
 
 // ── helpers ───────────────────────────────────────────────
 
-function background(ctx: CanvasRenderingContext2D): void {
+export function background(ctx: CanvasRenderingContext2D): void {
   ctx.fillStyle = C.cream;
   ctx.fillRect(0, 0, SOCIAL_W, SOCIAL_H);
 }
 
-function footer(ctx: CanvasRenderingContext2D): void {
+export function footer(ctx: CanvasRenderingContext2D): void {
   ctx.fillStyle = C.navy;
   ctx.fillRect(0, SOCIAL_H - 56, SOCIAL_W, 56);
   ctx.fillStyle = C.lime;
@@ -330,7 +330,7 @@ function footer(ctx: CanvasRenderingContext2D): void {
 }
 
 /** A filled box with the app's thick border and hard offset shadow. */
-function hardBox(
+export function hardBox(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
@@ -348,7 +348,7 @@ function hardBox(
 }
 
 /** Draws text at (x, y) in the current alignment, shrinking from max to min size, then truncating, to fit width. */
-function fitText(
+export function fitText(
   ctx: CanvasRenderingContext2D,
   text: string,
   x: number,
@@ -424,7 +424,7 @@ function truncate(ctx: CanvasRenderingContext2D, text: string, width: number): s
   return t + '…';
 }
 
-function newCanvas(): HTMLCanvasElement {
+export function newCanvas(): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = SOCIAL_W;
   c.height = SOCIAL_H;
@@ -446,7 +446,7 @@ async function toImage(
   return { key, title, filename, blob, url: URL.createObjectURL(blob) };
 }
 
-async function loadFonts(): Promise<void> {
+export async function loadFonts(): Promise<void> {
   if (!('fonts' in document)) return;
   await Promise.all(
     [
@@ -458,7 +458,7 @@ async function loadFonts(): Promise<void> {
   );
 }
 
-function sessionDate(session: Session): string {
+export function sessionDate(session: Session): string {
   const d = session.createdAt?.toDate?.() ?? new Date();
   return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 }

@@ -18,7 +18,10 @@ test.describe('Refreshing the page', () => {
     // Host refreshes the lobby: same page, still the host
     await host.reload();
     await expect(host).toHaveURL(lobbyUrl);
+    await expect(host.getByTestId('scrim-poster')).toBeVisible();
+    await host.getByRole('button', { name: 'Edit running order', exact: true }).click();
     await expect(host.getByRole('radio', { name: 'By jam' })).toBeVisible();
+    await host.getByRole('button', { name: 'Done' }).click();
 
     // A scorer joins, is assigned, and refreshes the scoreboard
     const ctx = await browser.newContext();

@@ -33,8 +33,7 @@ import { BrandHeaderComponent } from '../../shared/components/brand-header.compo
  */
 @Component({
   selector: 'app-scrim-rosters',
-  imports: [
-    SessionStatusComponent,MatIconModule, BrandHeaderComponent],
+  imports: [SessionStatusComponent, MatIconModule, BrandHeaderComponent],
   template: `
     <app-brand-header tagline="team rosters">
       <button type="button" class="icon-btn" (click)="leave()" aria-label="Leave">
