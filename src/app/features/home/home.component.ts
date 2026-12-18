@@ -387,8 +387,9 @@ export class HomeComponent implements OnInit {
   async joinSession(): Promise<void> {
     const joined = await this.sessionService.joinSession(this.roomCode);
     if (joined) {
-      // Scrims open on the team rosters so newcomers can learn who plays with whom, and when.
-      this.router.navigate(joined.isScrim ? ['/session', joined.id, 'teams'] : ['/session', joined.id]);
+      // Newcomers start on the team rosters so they can see who plays with whom (and, in an
+      // Intrascrim, when), then go on to the scoreboard.
+      this.router.navigate(['/session', joined.id, 'teams']);
     }
   }
 

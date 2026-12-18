@@ -32,7 +32,10 @@ test.describe('Session Flow', () => {
     // Join with room code
     await viewerPage.getByLabel('Room Code').fill(roomCode);
     await viewerPage.getByRole('button', { name: 'Join' }).click();
-    await viewerPage.waitForURL('**/session/**');
+    // Joiners see the team rosters first, then go on to the scoreboard
+    await viewerPage.waitForURL('**/teams');
+    await viewerPage.getByRole('button', { name: 'Go to scoreboard' }).click();
+    await viewerPage.waitForURL(/\/session\/[^/]+$/);
 
     // Viewer sees the scoreboard with both team scores at 0
     await expect(viewerPage.locator('.team-score').first()).toHaveText('0');
@@ -114,7 +117,10 @@ test.describe('Session Flow', () => {
     await signInAnonymously(viewerPage, 'JustWatching');
     await viewerPage.getByLabel('Room Code').fill(roomCode);
     await viewerPage.getByRole('button', { name: 'Join' }).click();
-    await viewerPage.waitForURL('**/session/**');
+    // Joiners see the team rosters first, then go on to the scoreboard
+    await viewerPage.waitForURL('**/teams');
+    await viewerPage.getByRole('button', { name: 'Go to scoreboard' }).click();
+    await viewerPage.waitForURL(/\/session\/[^/]+$/);
 
     // Verify no score controls are visible
     await expect(viewerPage.locator('app-score-controls')).toHaveCount(0);
@@ -143,7 +149,10 @@ test.describe('Session Flow', () => {
     await signInAnonymously(keeperPage, 'Solo Keeper');
     await keeperPage.getByLabel('Room Code').fill(roomCode);
     await keeperPage.getByRole('button', { name: 'Join' }).click();
-    await keeperPage.waitForURL('**/session/**');
+    // Joiners see the team rosters first, then go on to the scoreboard
+    await keeperPage.waitForURL('**/teams');
+    await keeperPage.getByRole('button', { name: 'Go to scoreboard' }).click();
+    await keeperPage.waitForURL(/\/session\/[^/]+$/);
 
     // Initially no controls
     await expect(keeperPage.locator('app-score-controls')).toHaveCount(0);
@@ -209,7 +218,10 @@ test.describe('Session Flow', () => {
     await signInAnonymously(keeperPage, 'Keeper');
     await keeperPage.getByLabel('Room Code').fill(roomCode);
     await keeperPage.getByRole('button', { name: 'Join' }).click();
-    await keeperPage.waitForURL('**/session/**');
+    // Joiners see the team rosters first, then go on to the scoreboard
+    await keeperPage.waitForURL('**/teams');
+    await keeperPage.getByRole('button', { name: 'Go to scoreboard' }).click();
+    await keeperPage.waitForURL(/\/session\/[^/]+$/);
 
     // Host promotes keeper for team 1
     const keeperRow = hostPage.locator('mat-list-item', { hasText: 'Keeper' });
@@ -266,8 +278,10 @@ test.describe('Session Flow', () => {
     await guestPage.getByLabel('Display Name').fill('Invited User');
     await guestPage.getByRole('button', { name: 'Join as Guest' }).click();
 
-    // Should auto-join and land directly on the scoreboard
-    await guestPage.waitForURL('**/session/**', { timeout: 10000 });
+    // Should auto-join and land on the team rosters, then the scoreboard
+    await guestPage.waitForURL('**/teams', { timeout: 10000 });
+    await guestPage.getByRole('button', { name: 'Go to scoreboard' }).click();
+    await guestPage.waitForURL(/\/session\/[^/]+$/);
 
     // Should see the scoreboard
     await expect(guestPage.locator('.team-score').first()).toHaveText('0');
@@ -304,14 +318,38 @@ test.describe('Session Flow', () => {
     await expect(hostPage.getByTestId('poster-team').first()).toContainText('Rollers');
     await expect(hostPage.getByTestId('poster-team').first()).toContainText('White');
 
+    // Add players to each team from its panel, and move one across
+    await hostPage.getByRole('button', { name: 'Edit Rollers', exact: true }).click();
+    await sheet.getByLabel('Add players to Rollers').fill('12 Jane Smith\n#7 Ruth Less');
+    await sheet.getByRole('button', { name: 'Add 2 players' }).click();
+    await expect(sheet.getByTestId('scrim-team-card')).toContainText('Players (2)');
+    await sheet.getByRole('button', { name: 'Move Ruth Less to Team 2' }).click();
+    await expect(sheet.getByTestId('scrim-team-card')).toContainText('Players (1)');
+    await sheet.getByRole('button', { name: 'Done' }).click();
+    await expect(hostPage.getByTestId('poster-team').first()).toContainText('1 player');
+    await expect(hostPage.getByTestId('poster-team').nth(1)).toContainText('1 player');
+
     // Keeper joins
     const keeperContext = await browser.newContext();
     const keeperPage = await keeperContext.newPage();
     await signInAnonymously(keeperPage, 'All Teams Keeper');
     await keeperPage.getByLabel('Room Code').fill(roomCode);
     await keeperPage.getByRole('button', { name: 'Join' }).click();
-    await keeperPage.waitForURL('**/session/**');
+    // Joiners see the team rosters first, then go on to the scoreboard
+    await keeperPage.waitForURL('**/teams');
+    const slides = keeperPage.getByTestId('roster-slide');
+    await expect(slides).toHaveCount(2);
+    await expect(slides.first()).toContainText('Rollers');
+    await expect(slides.first()).toContainText('Jane Smith');
+    await expect(slides.nth(1)).toContainText('Ruth Less');
+    await keeperPage.getByRole('button', { name: 'Go to scoreboard' }).click();
+    await keeperPage.waitForURL(/\/session\/[^/]+$/);
     await expect(keeperPage.locator('.team-panel')).toHaveCount(2);
+    // The rosters are one tap away from the scoreboard
+    await keeperPage.getByRole('button', { name: 'Team rosters' }).click();
+    await keeperPage.waitForURL('**/teams');
+    await keeperPage.getByRole('button', { name: 'Go to scoreboard' }).click();
+    await keeperPage.waitForURL(/\/session\/[^/]+$/);
 
     // Host makes them keeper for both teams; the poster shows it
     const keeperRow = hostPage.locator('mat-list-item', { hasText: 'All Teams Keeper' });

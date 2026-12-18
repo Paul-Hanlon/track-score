@@ -2,9 +2,10 @@ import { Component, computed, inject, input, signal } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { SessionService } from '../../core/services/session.service';
 import { TeamKey } from '../../core/models/session.model';
-import { parsePlayers, SCRIM_LETTERS, SCRIM_TEAMS, scrimTeamName } from '../../core/scrim/scrim';
+import { parsePlayers, SCRIM_LETTERS, SCRIM_TEAMS } from '../../core/scrim/scrim';
+import { sessionTeams, teamLabel } from '../../core/scrim/scrim-invite';
 
-/** Host-only roster editor for one scrim team: paste or type players, move them to another team, remove them. */
+/** Host-only roster editor for one team (Intrascrim or scrim): paste or type players, move them to another team, remove them. */
 @Component({
   selector: 'app-scrim-roster-editor',
   imports: [MatIconModule],
@@ -146,11 +147,14 @@ export class ScrimRosterEditorComponent {
 
   otherTeams = computed(() => {
     const session = this.sessionService.currentSession();
-    return SCRIM_TEAMS.filter((t) => t !== this.team()).map((key) => ({
-      key,
-      letter: SCRIM_LETTERS[key],
-      name: session ? scrimTeamName(session, key) : `Team ${SCRIM_LETTERS[key]}`,
-    }));
+    if (!session) return [];
+    return sessionTeams(session)
+      .filter((t) => t !== this.team())
+      .map((key) => ({
+        key,
+        letter: session.scrim ? SCRIM_LETTERS[key] : String(SCRIM_TEAMS.indexOf(key) + 1),
+        name: teamLabel(session, key),
+      }));
   });
 
   add(): void {

@@ -11,6 +11,7 @@ import {
 import { ScrimSheetComponent } from './scrim-sheet.component';
 import { ScrimInviteCardComponent } from './scrim-invite-card.component';
 import { TeamConfigComponent } from './team-config.component';
+import { ScrimRosterEditorComponent } from './scrim-roster-editor.component';
 
 const COLOUR_NAMES: Record<string, string> = { blue: 'Blue', black: 'Black', white: 'White' };
 
@@ -20,7 +21,13 @@ const COLOUR_NAMES: Record<string, string> = { blue: 'Blue', black: 'Black', whi
  */
 @Component({
   selector: 'app-game-poster',
-  imports: [MatIconModule, ScrimSheetComponent, ScrimInviteCardComponent, TeamConfigComponent],
+  imports: [
+    MatIconModule,
+    ScrimSheetComponent,
+    ScrimInviteCardComponent,
+    TeamConfigComponent,
+    ScrimRosterEditorComponent,
+  ],
   template: `
     @if (session(); as s) {
       <section class="poster" data-testid="game-poster">
@@ -43,6 +50,7 @@ const COLOUR_NAMES: Record<string, string> = { blue: 'Blue', black: 'Black', whi
             >
               <span class="team-letter">Team {{ i + 1 }} · {{ colourName(t) }}</span>
               <span class="team-name">{{ label(t) }}</span>
+              <span class="team-meta">{{ playerCount(t) }}</span>
               <span class="team-meta">{{ scorerText(t) }}</span>
               <mat-icon class="edit-mark" aria-hidden="true">edit</mat-icon>
             </button>
@@ -50,8 +58,8 @@ const COLOUR_NAMES: Record<string, string> = { blue: 'Blue', black: 'Black', whi
         </div>
 
         <p class="poster-hint">
-          Tap a team to name it or change its colour. Give each team a scorer in Participants below;
-          one person can score both.
+          Tap a team to name it, change its colour or add its players. Pick scorers in Participants
+          below: anyone who's joined can score, and one person can score both teams.
         </p>
 
         <app-scrim-invite-card />
@@ -61,6 +69,9 @@ const COLOUR_NAMES: Record<string, string> = { blue: 'Blue', black: 'Black', whi
         <app-scrim-sheet [heading]="label(t)" (closed)="open.set(null)">
           <div class="sheet-card">
             <app-team-config [teamKey]="t" [team]="s.teams[t]!" [alwaysShowName]="true" />
+          </div>
+          <div class="sheet-card" data-testid="scrim-team-card">
+            <app-scrim-roster-editor [team]="t" [teamLabel]="label(t)" />
           </div>
         </app-scrim-sheet>
       }
@@ -115,6 +126,11 @@ export class GamePosterComponent {
 
   colourName(team: TeamKey): string {
     return COLOUR_NAMES[this.session()?.teams[team]?.color ?? ''] ?? '';
+  }
+
+  playerCount(team: TeamKey): string {
+    const n = this.session()?.teams[team]?.players?.length ?? 0;
+    return n === 0 ? 'Add players' : `${n} player${n === 1 ? '' : 's'}`;
   }
 
   scorerText(team: TeamKey): string {

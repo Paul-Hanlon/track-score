@@ -18,16 +18,17 @@ import {
   SCRIM_TEAMS,
   periodTimeLabel,
   scrimFormat,
-  scrimTeamName,
   teamJamCycle,
   jamsPerTurn,
   jamCycleTurns,
   teamRunningOrder,
 } from '../../core/scrim/scrim';
 import { BrandHeaderComponent } from '../../shared/components/brand-header.component';
+import { AuthService } from '../../core/services/auth.service';
+import { sessionTeams, teamBlockColours, teamLabel } from '../../core/scrim/scrim-invite';
 
 /**
- * Swipe-through team cards for a scrim: each team's players and its running order (who it
+ * Swipe-through team cards: each team's players and, for an Intrascrim, its running order (who it
  * plays, in which jersey, when it's off scoring), by period or by jam. Shown when someone
  * first joins, and from the scoreboard's Rosters button.
  */
@@ -42,48 +43,58 @@ import { BrandHeaderComponent } from '../../shared/components/brand-header.compo
     </app-brand-header>
 
     @if (session(); as s) {
-      @if (s.scrim; as scrim) {
-        <div class="intro">
+      <div class="intro">
+        @if (s.scrim; as scrim) {
           <span class="kicker">Intrascrim · 3 teams · {{ scrim.periods.length }} periods</span>
           <p>Swipe to see each team's skaters and when they're on.</p>
-        </div>
+        } @else {
+          <span class="kicker">Scrim · {{ teams().length }} teams</span>
+          <p>Swipe to see each team's skaters.</p>
+        }
+      </div>
 
-        <div class="slides" #slides (scroll)="onScroll()" data-testid="roster-slides">
-          @for (team of teams; track team) {
-            @let players = s.teams[team]?.players ?? [];
-            <article
-              class="slide"
-              data-testid="roster-slide"
-              [attr.aria-label]="name(team) + ' roster'"
-            >
-              <div class="card">
-                <header class="card-head">
-                  <span class="letter">{{ letters[team] }}</span>
-                  <div>
-                    <h2>{{ name(team) }}</h2>
-                    <span class="count">
-                      {{ players.length }} {{ players.length === 1 ? 'skater' : 'skaters' }}
-                      @if (myTeam() === team) {
-                        · you score for this team
-                      }
-                    </span>
-                  </div>
-                </header>
-
-                <section>
-                  <h3>Roster</h3>
-                  <ul class="players" data-testid="roster-players">
-                    @for (p of players; track $index) {
-                      <li>
-                        <span class="num">{{ p.number || '–' }}</span>
-                        <span class="pname">{{ p.name }}</span>
-                      </li>
-                    } @empty {
-                      <li class="empty">Players haven't been added yet.</li>
+      <div class="slides" #slides (scroll)="onScroll()" data-testid="roster-slides">
+        @for (team of teams(); track team) {
+          @let players = s.teams[team]?.players ?? [];
+          <article
+            class="slide"
+            data-testid="roster-slide"
+            [attr.aria-label]="name(team) + ' roster'"
+          >
+            <div class="card">
+              <header class="card-head">
+                <span
+                  class="letter"
+                  [style.background]="badge(team)?.hex"
+                  [style.color]="badge(team)?.ink"
+                  >{{ letter(team) }}</span
+                >
+                <div>
+                  <h2>{{ name(team) }}</h2>
+                  <span class="count">
+                    {{ players.length }} {{ players.length === 1 ? 'skater' : 'skaters' }}
+                    @if (iScoreFor(team)) {
+                      · you score for this team
                     }
-                  </ul>
-                </section>
+                  </span>
+                </div>
+              </header>
 
+              <section>
+                <h3>Roster</h3>
+                <ul class="players" data-testid="roster-players">
+                  @for (p of players; track $index) {
+                    <li>
+                      <span class="num">{{ p.number || '–' }}</span>
+                      <span class="pname">{{ p.name }}</span>
+                    </li>
+                  } @empty {
+                    <li class="empty">Players haven't been added yet.</li>
+                  }
+                </ul>
+              </section>
+
+              @if (s.scrim; as scrim) {
                 @if (isJams()) {
                   <section>
                     <h3>Jam rotation</h3>
@@ -135,52 +146,52 @@ import { BrandHeaderComponent } from '../../shared/components/brand-header.compo
                     </ol>
                   </section>
                 }
-              </div>
-            </article>
+              }
+            </div>
+          </article>
+        }
+      </div>
+
+      <nav class="pager">
+        <button
+          type="button"
+          class="pill"
+          [disabled]="index() === 0"
+          (click)="goTo(index() - 1)"
+          aria-label="Previous team"
+        >
+          <mat-icon>chevron_left</mat-icon>
+        </button>
+        <div class="dots">
+          @for (team of teams(); track team; let i = $index) {
+            <button
+              type="button"
+              class="dot"
+              [class.active]="i === index()"
+              (click)="goTo(i)"
+              [attr.aria-label]="'Show ' + name(team)"
+            >
+              {{ letter(team) }}
+            </button>
           }
         </div>
+        <button
+          type="button"
+          class="pill"
+          [disabled]="index() === teams().length - 1"
+          (click)="goTo(index() + 1)"
+          aria-label="Next team"
+        >
+          <mat-icon>chevron_right</mat-icon>
+        </button>
+      </nav>
 
-        <nav class="pager">
-          <button
-            type="button"
-            class="pill"
-            [disabled]="index() === 0"
-            (click)="goTo(index() - 1)"
-            aria-label="Previous team"
-          >
-            <mat-icon>chevron_left</mat-icon>
-          </button>
-          <div class="dots">
-            @for (team of teams; track team; let i = $index) {
-              <button
-                type="button"
-                class="dot"
-                [class.active]="i === index()"
-                (click)="goTo(i)"
-                [attr.aria-label]="'Show ' + name(team)"
-              >
-                {{ letters[team] }}
-              </button>
-            }
-          </div>
-          <button
-            type="button"
-            class="pill"
-            [disabled]="index() === teams.length - 1"
-            (click)="goTo(index() + 1)"
-            aria-label="Next team"
-          >
-            <mat-icon>chevron_right</mat-icon>
-          </button>
-        </nav>
-
-        <div class="cta">
-          <button type="button" class="pill pill-primary" (click)="toScoreboard()">
-            <mat-icon>scoreboard</mat-icon>
-            Go to scoreboard
-          </button>
-        </div>
-      }
+      <div class="cta">
+        <button type="button" class="pill pill-primary" (click)="toScoreboard()">
+          <mat-icon>scoreboard</mat-icon>
+          Go to scoreboard
+        </button>
+      </div>
     } @else {
       <app-session-status />
     }
@@ -445,8 +456,11 @@ export class ScrimRostersComponent implements OnInit, OnDestroy {
 
   session = this.sessionService.currentSession;
   myTeam = this.sessionService.myScrimTeam;
-  teams = SCRIM_TEAMS;
-  letters = SCRIM_LETTERS;
+  private authService = inject(AuthService);
+  teams = computed(() => {
+    const s = this.session();
+    return s ? sessionTeams(s) : SCRIM_TEAMS;
+  });
   index = signal(0);
 
   private slides = viewChild<ElementRef<HTMLElement>>('slides');
@@ -491,7 +505,25 @@ export class ScrimRostersComponent implements OnInit, OnDestroy {
 
   name(team: TeamKey): string {
     const s = this.session();
-    return s ? scrimTeamName(s, team) : '';
+    return s ? teamLabel(s, team) : '';
+  }
+
+  /** A for an Intrascrim team, 1 or 2 for a scrim team. */
+  letter(team: TeamKey): string {
+    return this.session()?.scrim ? SCRIM_LETTERS[team] : String(SCRIM_TEAMS.indexOf(team) + 1);
+  }
+
+  /** A scrim team's badge takes its colour; Intrascrim badges keep the accent. */
+  badge(team: TeamKey): { hex: string; ink: string } | null {
+    const s = this.session();
+    return s && !s.scrim ? teamBlockColours(s, team) : null;
+  }
+
+  iScoreFor(team: TeamKey): boolean {
+    const s = this.session();
+    if (s?.scrim) return this.myTeam() === team;
+    const uid = this.authService.uid();
+    return !!uid && s?.teams[team]?.scoreKeeperUid === uid;
   }
 
   onScroll(): void {
@@ -503,7 +535,7 @@ export class ScrimRostersComponent implements OnInit, OnDestroy {
   goTo(i: number): void {
     const el = this.slides()?.nativeElement;
     if (!el) return;
-    const target = Math.max(0, Math.min(this.teams.length - 1, i));
+    const target = Math.max(0, Math.min(this.teams().length - 1, i));
     this.index.set(target);
     el.scrollTo({ left: target * el.clientWidth, behavior: 'smooth' });
   }

@@ -19,11 +19,9 @@ const COLOR_MAP: Record<string, { bg: string; text: string }> = {
     SessionStatusComponent,MatIconModule, ScoreControlsComponent, BrandHeaderComponent, ScrimBoardComponent],
   template: `
     <app-brand-header [tagline]="sessionService.isScrim() ? 'intrascrim' : 'scrim'">
-      @if (sessionService.isScrim()) {
-        <button type="button" class="icon-btn" (click)="goToRosters()" aria-label="Team rosters">
-          <mat-icon>groups</mat-icon>
-        </button>
-      }
+      <button type="button" class="icon-btn" (click)="goToRosters()" aria-label="Team rosters">
+        <mat-icon>groups</mat-icon>
+      </button>
       @if (sessionService.isHost()) {
         <button type="button" class="icon-btn" (click)="goToLobby()" aria-label="Lobby settings">
           <mat-icon>settings</mat-icon>
