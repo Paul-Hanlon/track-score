@@ -1,0 +1,162 @@
+:host {
+  display: none;
+}
+
+/* Only on the jam timer's phone: fill what the scoreboard leaves, so the big button sits at
+   the bottom edge. */
+:host(.active) {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+}
+
+.pad {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-md) calc(var(--space-md) + env(safe-area-inset-bottom));
+  background: var(--color-secondary);
+  color: #fff;
+  border-top: var(--stroke) solid var(--color-border-strong);
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.periods {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+}
+
+.mini {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 36px;
+  border: 1px solid rgb(255 255 255 / 40%);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.3;
+  }
+}
+
+.label {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-align: center;
+  opacity: 0.9;
+}
+
+.time {
+  font-family: var(--font-mono);
+  font-size: clamp(4rem, 22vw, 6.5rem);
+  line-height: 1;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.phase-jam .time {
+  color: var(--color-accent);
+}
+
+.phase-lineup .time,
+.phase-paused .time {
+  color: #ffd27a;
+}
+
+.warning {
+  background: var(--color-primary);
+  animation: flash 0.5s steps(2) infinite alternate;
+
+  .time {
+    color: #fff;
+  }
+}
+
+@keyframes flash {
+  to {
+    background: var(--color-primary-dark);
+  }
+}
+
+.secondary {
+  margin-top: auto;
+  display: flex;
+  gap: var(--space-sm);
+  min-height: 52px;
+
+  button {
+    flex: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 52px;
+    padding: 0 10px;
+    border: 2px solid #fff;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: #fff;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 0.875rem;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+}
+
+.primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 96px;
+  border: var(--stroke) solid var(--color-border-strong);
+  border-radius: var(--radius-card);
+  background: #fff;
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1.5rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  box-shadow: 0 4px 0 rgb(0 0 0 / 45%);
+  cursor: pointer;
+  touch-action: manipulation;
+
+  mat-icon {
+    width: 32px;
+    height: 32px;
+    font-size: 32px;
+  }
+
+  &:active {
+    transform: translateY(3px);
+    box-shadow: 0 1px 0 rgb(0 0 0 / 45%);
+  }
+}
+
+.go {
+  background: var(--color-accent);
+}
+
+.stop {
+  background: var(--color-primary);
+  color: #fff;
+}

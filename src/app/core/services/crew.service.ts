@@ -75,6 +75,22 @@ export class CrewService {
     return null;
   });
 
+  /** What the clock is doing, in words. */
+  clockLabel = computed(() => {
+    const v = this.view();
+    const n = this.jamNumber();
+    switch (v?.phase) {
+      case 'jam':
+        return `Jam ${n}`;
+      case 'lineup':
+        return v.warning ? `Jam ${this.nextJam()} · 5 second warning` : `Lineup · jam ${n} over`;
+      case 'paused':
+        return 'Lineup paused';
+      default:
+        return `Waiting for jam ${this.nextJam()}`;
+    }
+  });
+
   myRequest = computed(() => {
     const uid = this.auth.uid();
     return uid ? (this.session()?.requests?.[uid] ?? null) : null;

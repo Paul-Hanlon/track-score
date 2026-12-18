@@ -95,23 +95,3 @@
   font-family: var(--font-mono);
   font-size: 0.8125rem;
 }
-
-.settings {
-  display: grid;
-  gap: var(--space-md);
-
-  label {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    font-weight: 600;
-  }
-
-  select {
-    min-width: 8rem;
-    padding: 8px;
-    font: inherit;
-    border: var(--stroke) solid var(--color-border-strong);
-    border-radius: var(--radius-sm);
-  }
-}

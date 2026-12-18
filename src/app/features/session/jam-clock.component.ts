@@ -1,13 +1,9 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { CrewService } from '../../core/services/crew.service';
 import { SessionService } from '../../core/services/session.service';
 import { formatClock } from '../../core/scrim/jam-clock';
-import { ScrimSheetComponent } from './scrim-sheet.component';
-
-const JAM_CHOICES = [60, 90, 120, 150, 180];
-const LINEUP_CHOICES = [15, 20, 30, 45, 60];
-const PENALTY_CHOICES = [30, 45, 60];
+import { ClockSettingsComponent } from './clock-settings.component';
 
 /**
  * The jam clock everyone sees once a jam timer is appointed, with the jam timer's (and the
@@ -15,10 +11,10 @@ const PENALTY_CHOICES = [30, 45, 60];
  */
 @Component({
   selector: 'app-jam-clock',
-  imports: [MatIconModule, ScrimSheetComponent],
+  imports: [MatIconModule, ClockSettingsComponent],
   styleUrl: './jam-clock.component.scss',
   template: `
-    @if (crew.hasJamTimer() && crew.view(); as v) {
+    @if (crew.hasJamTimer() && !crew.amJamTimer() && crew.view(); as v) {
       <section
         data-testid="jam-clock"
         [class]="'clock phase-' + v.phase"
@@ -95,73 +91,11 @@ const PENALTY_CHOICES = [30, 45, 60];
               }
             }
           </div>
-          @if (crew.amJamTimer() && !sessions.isHost() && crew.periods(); as p) {
-            <div class="periods">
-              <button
-                type="button"
-                class="pill"
-                [disabled]="p.n <= 1"
-                (click)="crew.setPeriod(p.n - 1)"
-                aria-label="Previous period"
-              >
-                <mat-icon>chevron_left</mat-icon>
-              </button>
-              <span>Period {{ p.n }} / {{ p.of }}</span>
-              <button
-                type="button"
-                class="pill"
-                [disabled]="p.n >= p.of"
-                (click)="crew.setPeriod(p.n + 1)"
-                aria-label="Next period"
-              >
-                <mat-icon>chevron_right</mat-icon>
-              </button>
-            </div>
-          }
         }
       </section>
 
-      @if (settingsOpen() && crew.clock(); as c) {
-        <app-scrim-sheet heading="Clock settings" (closed)="settingsOpen.set(false)">
-          <div class="settings">
-            <label>
-              Jam length
-              <select
-                #jam
-                [value]="c.jamMs / 1000"
-                (change)="save(+jam.value, c.lineupMs / 1000, c.penaltyMs / 1000)"
-              >
-                @for (s of jamChoices; track s) {
-                  <option [value]="s">{{ fmt(s * 1000) }}</option>
-                }
-              </select>
-            </label>
-            <label>
-              Lineup
-              <select
-                #lineup
-                [value]="c.lineupMs / 1000"
-                (change)="save(c.jamMs / 1000, +lineup.value, c.penaltyMs / 1000)"
-              >
-                @for (s of lineupChoices; track s) {
-                  <option [value]="s">{{ fmt(s * 1000) }}</option>
-                }
-              </select>
-            </label>
-            <label>
-              Penalty
-              <select
-                #pen
-                [value]="c.penaltyMs / 1000"
-                (change)="save(c.jamMs / 1000, c.lineupMs / 1000, +pen.value)"
-              >
-                @for (s of penaltyChoices; track s) {
-                  <option [value]="s">{{ fmt(s * 1000) }}</option>
-                }
-              </select>
-            </label>
-          </div>
-        </app-scrim-sheet>
+      @if (settingsOpen()) {
+        <app-clock-settings (closed)="settingsOpen.set(false)" />
       }
     }
   `,
@@ -170,27 +104,9 @@ export class JamClockComponent {
   crew = inject(CrewService);
   sessions = inject(SessionService);
   settingsOpen = signal(false);
-  jamChoices = JAM_CHOICES;
-  lineupChoices = LINEUP_CHOICES;
-  penaltyChoices = PENALTY_CHOICES;
   fmt = formatClock;
 
-  label = computed(() => {
-    const v = this.crew.view();
-    const n = this.crew.jamNumber();
-    switch (v?.phase) {
-      case 'jam':
-        return `Jam ${n}`;
-      case 'lineup':
-        return v.warning
-          ? `Jam ${this.crew.nextJam()} · 5 second warning`
-          : `Lineup · jam ${n} over`;
-      case 'paused':
-        return 'Lineup paused';
-      default:
-        return `Waiting for jam ${this.crew.nextJam()}`;
-    }
-  });
+  label = this.crew.clockLabel;
 
   act(type: 'start' | 'end' | 'resume' | 'pause'): void {
     void this.crew.clockAction({ type });
@@ -198,14 +114,5 @@ export class JamClockComponent {
 
   restart(seconds: number): void {
     void this.crew.clockAction({ type: 'restart', fromMs: seconds * 1000 });
-  }
-
-  save(jam: number, lineup: number, penalty: number): void {
-    void this.crew.clockAction({
-      type: 'settings',
-      jamMs: jam * 1000,
-      lineupMs: lineup * 1000,
-      penaltyMs: penalty * 1000,
-    });
   }
 }

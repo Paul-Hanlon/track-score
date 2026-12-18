@@ -57,7 +57,9 @@ test('crew: volunteers approved, jam timer runs the clock, penalties pause betwe
   await expect(host.getByText('No one waiting.')).toBeVisible();
   await host.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
 
-  await expect(timer.getByTestId('my-role')).toHaveText('Jam timer');
+  await expect(timer.getByTestId('jam-timer-pad')).toBeVisible();
+  // The jam timer gets the one-thumb pad in place of the small clock
+  await expect(timer.getByTestId('jam-clock')).toHaveCount(0);
   await expect(timer.getByTestId('clock-label')).toHaveText('Waiting for jam 1');
   // Spectators see the clock, without controls
   await expect(pens.getByTestId('jam-clock')).toBeVisible();

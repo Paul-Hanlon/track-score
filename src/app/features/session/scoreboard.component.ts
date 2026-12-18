@@ -3,12 +3,14 @@ import { Component, inject, OnInit, OnDestroy } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { SessionService } from '../../core/services/session.service';
+import { CrewService } from '../../core/services/crew.service';
 import { ScoreControlsComponent } from './score-controls.component';
 import { BrandHeaderComponent } from '../../shared/components/brand-header.component';
 import { ScrimBoardComponent } from './scrim-board.component';
 import { GameControlsComponent, GamePeriodBarComponent } from './game-clock.component';
 import { JamClockComponent } from './jam-clock.component';
 import { CrewBarComponent } from './crew-bar.component';
+import { JamTimerPadComponent } from './jam-timer-pad.component';
 
 const COLOR_MAP: Record<string, { bg: string; text: string }> = {
   blue: { bg: '#1565c0', text: '#ffffff' },
@@ -28,6 +30,7 @@ const COLOR_MAP: Record<string, { bg: string; text: string }> = {
     GameControlsComponent,
     JamClockComponent,
     CrewBarComponent,
+    JamTimerPadComponent,
   ],
   template: `
     <app-brand-header [tagline]="sessionService.isScrim() ? 'intrascrim' : 'scrim'">
@@ -58,7 +61,11 @@ const COLOR_MAP: Record<string, { bg: string; text: string }> = {
       } @else {
         <app-game-period-bar />
         <app-jam-clock />
-        <div class="scoreboard" [class.three-team]="!!s.teams.team3">
+        <div
+          class="scoreboard"
+          [class.three-team]="!!s.teams.team3"
+          [class.compact]="crew.amJamTimer()"
+        >
           @if (s.teams.team3 && roomCode()) {
             <div class="room-code-pill">{{ roomCode() }}</div>
           }
@@ -113,7 +120,11 @@ const COLOR_MAP: Record<string, { bg: string; text: string }> = {
         <app-game-controls />
       }
       @if (s.scrim?.phase !== 'finished') {
-        <app-crew-bar />
+        @if (!crew.amJamTimer() || sessionService.isHost() || crew.amPenaltyTracker()) {
+          <app-crew-bar />
+        }
+        <!-- Last, so it sits under the jam timer's thumb -->
+        <app-jam-timer-pad />
       }
     } @else {
       <app-session-status />
@@ -231,6 +242,37 @@ const COLOR_MAP: Record<string, { bg: string; text: string }> = {
       letter-spacing: -0.04em;
     }
 
+    /* The jam timer's eyes are on the clock: scores shrink to one line. */
+    .scoreboard.compact {
+      flex: 0 0 auto;
+      flex-direction: row !important;
+
+      .team-panel {
+        flex-direction: row;
+        gap: var(--space-sm);
+        padding: 6px var(--space-md);
+      }
+
+      .team-panel + .team-panel {
+        border-top: none;
+        border-left: var(--stroke) solid var(--color-border-strong);
+      }
+
+      .team-name {
+        font-size: 0.75rem;
+        letter-spacing: 0.08em;
+      }
+
+      .team-score {
+        font-size: 1.75rem;
+      }
+
+      .divider,
+      .room-code-pill {
+        display: none;
+      }
+    }
+
     .divider {
       display: flex;
       flex-direction: column;
@@ -284,6 +326,7 @@ export class ScoreboardComponent implements OnInit, OnDestroy {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   sessionService = inject(SessionService);
+  crew = inject(CrewService);
 
   session = this.sessionService.currentSession;
   roomCode = this.sessionService.roomCode;
