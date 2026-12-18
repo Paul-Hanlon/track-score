@@ -47,3 +47,14 @@ test.describe('Refreshing the page', () => {
     await hostCtx.close();
   });
 });
+
+test.describe('A session link that does not work', () => {
+  test('says so and offers a way home instead of a blank page', async ({ page }) => {
+    await signInAnonymously(page, 'Coach');
+    await page.goto('/session/no-such-session');
+    const status = page.getByTestId('session-status');
+    await expect(status).toContainText(/Session not found|Couldn't load the session/);
+    await status.getByRole('button', { name: /Back home/ }).click();
+    await page.waitForURL('**/home');
+  });
+});

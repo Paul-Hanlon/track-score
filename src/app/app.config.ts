@@ -3,7 +3,7 @@ import {
   provideBrowserGlobalErrorListeners,
   APP_INITIALIZER,
 } from '@angular/core';
-import { provideRouter } from '@angular/router';
+import { provideRouter, withNavigationErrorHandler } from '@angular/router';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { provideFirebaseApp, initializeApp } from '@angular/fire/app';
 import { provideAuth, getAuth, connectAuthEmulator, Auth } from '@angular/fire/auth';
@@ -16,6 +16,7 @@ import {
 } from '@angular/fire/firestore';
 
 import { routes } from './app.routes';
+import { reloadOnStaleChunk } from './core/chunk-reload';
 import { environment } from '../environments/environment';
 
 function connectEmulators(auth: Auth, firestore: Firestore) {
@@ -30,7 +31,7 @@ function connectEmulators(auth: Auth, firestore: Firestore) {
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
-    provideRouter(routes),
+    provideRouter(routes, withNavigationErrorHandler(reloadOnStaleChunk)),
     provideAnimationsAsync(),
     provideFirebaseApp(() => initializeApp(environment.firebase)),
     provideAuth(() => getAuth()),

@@ -50,6 +50,8 @@ export class SessionService {
   private unsubscribe: Unsubscribe | null = null;
 
   currentSession = signal<Session | null>(null);
+  /** Where loading the current session has got to, so pages never just sit blank. */
+  sessionStatus = signal<'idle' | 'loading' | 'ready' | 'missing' | 'error'>('idle');
 
   sessionId = signal<string | null>(null);
 
@@ -184,14 +186,33 @@ export class SessionService {
     this.stopListening();
     this.sessionId.set(sessionId);
 
+    this.sessionStatus.set('loading');
+
     const docRef = doc(this.firestore, 'sessions', sessionId);
-    this.unsubscribe = onSnapshot(docRef, (snapshot) => {
-      if (snapshot.exists()) {
-        this.currentSession.set({ id: snapshot.id, ...snapshot.data() } as Session);
-      } else {
-        this.currentSession.set(null);
-      }
-    });
+    this.unsubscribe = onSnapshot(
+      docRef,
+      (snapshot) => {
+        if (snapshot.exists()) {
+          this.currentSession.set({ id: snapshot.id, ...snapshot.data() } as Session);
+          this.sessionStatus.set('ready');
+        } else {
+          this.currentSession.set(null);
+          this.sessionStatus.set('missing');
+        }
+      },
+      (err) => {
+        // The listener stops after an error (e.g. permissions, or offline too long): say so
+        // and let the user retry rather than leaving an empty page.
+        console.warn('Session listener failed', err);
+        this.sessionStatus.set('error');
+      },
+    );
+  }
+
+  /** Start listening again after a failure. */
+  retrySession(): void {
+    const id = this.sessionId();
+    if (id) this.listenToSession(id);
   }
 
   async setTeamName(team: TeamKey, name: string): Promise<void> {
@@ -416,6 +437,7 @@ export class SessionService {
     }
     this.currentSession.set(null);
     this.sessionId.set(null);
+    this.sessionStatus.set('idle');
   }
 
   private readonly STORAGE_KEY = 'track-score-sessions';

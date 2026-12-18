@@ -1,3 +1,4 @@
+import { SessionStatusComponent } from '../../shared/components/session-status.component';
 import {
   Component,
   ElementRef,
@@ -32,7 +33,8 @@ import { BrandHeaderComponent } from '../../shared/components/brand-header.compo
  */
 @Component({
   selector: 'app-scrim-rosters',
-  imports: [MatIconModule, BrandHeaderComponent],
+  imports: [
+    SessionStatusComponent,MatIconModule, BrandHeaderComponent],
   template: `
     <app-brand-header tagline="team rosters">
       <button type="button" class="icon-btn" (click)="leave()" aria-label="Leave">
@@ -180,6 +182,8 @@ import { BrandHeaderComponent } from '../../shared/components/brand-header.compo
           </button>
         </div>
       }
+    } @else {
+      <app-session-status />
     }
   `,
   styles: `

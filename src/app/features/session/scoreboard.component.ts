@@ -1,3 +1,4 @@
+import { SessionStatusComponent } from '../../shared/components/session-status.component';
 import { Component, inject, OnInit, OnDestroy } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
@@ -14,7 +15,8 @@ const COLOR_MAP: Record<string, { bg: string; text: string }> = {
 
 @Component({
   selector: 'app-scoreboard',
-  imports: [MatIconModule, ScoreControlsComponent, BrandHeaderComponent, ScrimBoardComponent],
+  imports: [
+    SessionStatusComponent,MatIconModule, ScoreControlsComponent, BrandHeaderComponent, ScrimBoardComponent],
   template: `
     <app-brand-header [tagline]="sessionService.isScrim() ? 'scrim' : 'live scoreboard'">
       @if (sessionService.isScrim()) {
@@ -97,6 +99,8 @@ const COLOR_MAP: Record<string, { bg: string; text: string }> = {
           }
         </div>
       }
+    } @else {
+      <app-session-status />
     }
   `,
   styles: `

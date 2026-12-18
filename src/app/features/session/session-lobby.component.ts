@@ -1,3 +1,4 @@
+import { SessionStatusComponent } from '../../shared/components/session-status.component';
 import { Component, inject, OnInit, OnDestroy, computed } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
@@ -16,6 +17,7 @@ import { BrandHeaderComponent } from '../../shared/components/brand-header.compo
 @Component({
   selector: 'app-session-lobby',
   imports: [
+    SessionStatusComponent,
     MatIconModule,
     MatListModule,
     MatMenuModule,
@@ -190,6 +192,8 @@ import { BrandHeaderComponent } from '../../shared/components/brand-header.compo
           </button>
         </div>
       </main>
+    } @else {
+      <app-session-status />
     }
   `,
   styles: `
