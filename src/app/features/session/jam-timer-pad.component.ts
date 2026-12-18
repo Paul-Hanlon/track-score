@@ -4,7 +4,7 @@ import { CrewService } from '../../core/services/crew.service';
 import { formatClock } from '../../core/scrim/jam-clock';
 import { ClockSettingsComponent } from './clock-settings.component';
 
-type Tap = 'start' | 'end' | 'resume' | 'pause' | 'restart30' | 'restart10';
+type Tap = 'start' | 'lineup' | 'end' | 'resume' | 'pause' | 'restart30' | 'restart10';
 
 /**
  * The jam timer's screen, for one thumb (the other hand holds the whistle): a big countdown
@@ -93,8 +93,14 @@ type Tap = 'start' | 'end' | 'resume' | 'pause' | 'restart30' | 'restart10';
 
         @switch (v.phase) {
           @case ('idle') {
-            <button type="button" class="primary go" (click)="tap('start')">
-              <mat-icon>play_arrow</mat-icon> Start jam {{ crew.nextJam() }}
+            <!-- A period starts with its lineup count; the jam then starts itself -->
+            <button
+              type="button"
+              class="primary go"
+              (click)="tap('lineup')"
+              [attr.aria-label]="'Start lineup for jam ' + crew.nextJam()"
+            >
+              <mat-icon>play_arrow</mat-icon> Start lineup
             </button>
           }
           @case ('jam') {

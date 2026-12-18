@@ -98,6 +98,7 @@ export function settle(clock: JamClock, now: number): Settled {
 
 export type ClockAction =
   | { type: 'start' }
+  | { type: 'lineup' }
   | { type: 'end' }
   | { type: 'resume' }
   | { type: 'pause' }
@@ -125,6 +126,21 @@ export function applyAction(
     case 'start':
       if (c.phase === 'jam') return null;
       return { clock: startJam(c, now), advance: c.used ? 1 : 0 };
+    case 'lineup':
+      // A new period (or the first jam): count the lineup down, then the jam starts itself.
+      if (c.phase !== 'idle') return null;
+      return {
+        clock: {
+          ...c,
+          phase: 'lineup',
+          jamStart: null,
+          endedAt: null,
+          lineupStart: now,
+          lineupFrom: c.lineupMs,
+          pausedLeft: null,
+        },
+        advance: 0,
+      };
     case 'end':
       if (c.phase !== 'jam') return null;
       return {

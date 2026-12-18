@@ -74,7 +74,9 @@ test('crew: volunteers approved, jam timer runs the clock, penalties pause betwe
   await expect(pens.getByRole('button', { name: /Start jam/ })).toHaveCount(0);
 
   // Jam 1 starts; the penalty tracker puts Jane in the box
-  await timer.getByRole('button', { name: 'Start jam 1' }).click();
+  await timer.getByRole('button', { name: 'Start lineup for jam 1' }).click();
+  await expect(timer.getByTestId('clock-label')).toHaveText('Lineup · jam 1 next');
+  await timer.getByRole('button', { name: 'Start jam 1 now' }).click();
   await expect(host.getByTestId('clock-label')).toHaveText('Jam 1');
   await expect(host.getByTestId('game-jam')).toHaveText('Jam 1');
   // The tracker's scoreboard is the penalty box page, scores on top

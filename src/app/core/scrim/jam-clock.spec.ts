@@ -105,6 +105,38 @@ describe('jam clock', () => {
   });
 });
 
+describe('starting a period with its lineup', () => {
+  it('counts the 30s lineup down, then the first jam starts itself as jam 1', () => {
+    const { c, advance } = run(newClock(), [0, { type: 'lineup' }]);
+    expect(advance).toBe(0);
+    expect(clockView(c, 10_000)).toMatchObject({ phase: 'lineup', leftMs: 20_000 });
+    expect(clockView(c, 26_000).warning).toBe(true);
+    const s = settle(c, 31_000);
+    expect(s.clock.phase).toBe('jam');
+    expect(s.clock.jamStart).toBe(30_000);
+    // The jam number has not been used yet in this period, so it stays put
+    expect(s.advance).toBe(0);
+  });
+
+  it('after a reset that keeps the jam used, the lineup leads into the next jam number', () => {
+    const played = run(
+      newClock(),
+      [0, { type: 'start' }],
+      [1000, { type: 'reset', keepUsed: true }],
+    );
+    const { c } = run(played.c, [2000, { type: 'lineup' }]);
+    expect(settle(c, 32_000).advance).toBe(1);
+  });
+
+  it('only starts from idle, and can be paused or started now like any lineup', () => {
+    const { c } = run(newClock(), [0, { type: 'lineup' }]);
+    expect(applyAction(c, { type: 'lineup' }, 1000)).toBeNull();
+    expect(applyAction(c, { type: 'pause' }, 1000)?.clock.phase).toBe('paused');
+    expect(applyAction(c, { type: 'start' }, 1000)?.clock.phase).toBe('jam');
+    expect(clockView(c, 1000).canResume).toBe(false);
+  });
+});
+
 describe('penalty pause without a jam timer', () => {
   it('stops the clock while paused and carries on from the same time', () => {
     const p: Penalty = {

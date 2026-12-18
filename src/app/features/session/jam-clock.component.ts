@@ -31,8 +31,13 @@ import { ClockSettingsComponent } from './clock-settings.component';
           <div class="controls">
             @switch (v.phase) {
               @case ('idle') {
-                <button type="button" class="pill pill-accent big" (click)="act('start')">
-                  <mat-icon>play_arrow</mat-icon> Start jam {{ crew.nextJam() }}
+                <button
+                  type="button"
+                  class="pill pill-accent big"
+                  (click)="act('lineup')"
+                  [attr.aria-label]="'Start lineup for jam ' + crew.nextJam()"
+                >
+                  <mat-icon>play_arrow</mat-icon> Start lineup
                 </button>
                 <button
                   type="button"
@@ -111,7 +116,7 @@ export class JamClockComponent {
 
   label = this.crew.clockLabel;
 
-  act(type: 'start' | 'end' | 'resume' | 'pause'): void {
+  act(type: 'start' | 'lineup' | 'end' | 'resume' | 'pause'): void {
     void this.crew.clockAction({ type });
   }
 

@@ -83,7 +83,11 @@ export class CrewService {
       case 'jam':
         return `Jam ${n}`;
       case 'lineup':
-        return v.warning ? `Jam ${this.nextJam()} · 5 second warning` : `Lineup · jam ${n} over`;
+        if (v.warning) return `Jam ${this.nextJam()} · 5 second warning`;
+        // No jam yet since the clock was reset (a new period): this lineup leads into the first
+        return this.clock()?.jamStart == null
+          ? `Lineup · jam ${this.nextJam()} next`
+          : `Lineup · jam ${n} over`;
       case 'paused':
         return 'Lineup paused';
       default:
