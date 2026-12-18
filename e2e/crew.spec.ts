@@ -58,6 +58,13 @@ test('crew: volunteers approved, jam timer runs the clock, penalties pause betwe
   await host.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
 
   await expect(timer.getByTestId('jam-timer-pad')).toBeVisible();
+  // Clock settings: the jam timer sets jam and lineup lengths; penalty length is the host's
+  await timer.getByRole('button', { name: 'Clock settings' }).click();
+  const settings = timer.getByRole('dialog');
+  await expect(settings.getByLabel('Jam length')).toHaveValue('120');
+  await expect(settings.getByLabel('Lineup')).toHaveValue('30');
+  await expect(settings.getByLabel('Penalty')).toHaveCount(0);
+  await settings.getByRole('button', { name: 'Done' }).click();
   await expect(timer.getByTestId('score-bar-team')).toHaveCount(2);
   // The jam timer gets the one-thumb pad in place of the small clock
   await expect(timer.getByTestId('jam-clock')).toHaveCount(0);
