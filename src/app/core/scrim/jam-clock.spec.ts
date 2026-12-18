@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { applyAction, carryPenalties, clockView, newClock, penaltyLeft, settle } from './jam-clock';
+import {
+  applyAction,
+  carryPenalties,
+  clockView,
+  newClock,
+  pausePenalties,
+  penaltyLeft,
+  settle,
+} from './jam-clock';
 import { JamClock, Penalty } from '../models/session.model';
 
 function run(c: JamClock, ...steps: [number, Parameters<typeof applyAction>[1]][]) {
@@ -94,5 +102,22 @@ describe('jam clock', () => {
       startedBy: 'u',
     };
     expect(penaltyLeft(p, undefined, 25_000)).toBe(5_000);
+  });
+});
+
+describe('penalty pause without a jam timer', () => {
+  it('stops the clock while paused and carries on from the same time', () => {
+    const p: Penalty = {
+      team: 'team1',
+      player: '3',
+      servedMs: 0,
+      since: 0,
+      seq: 0,
+      startedBy: 'u',
+    };
+    const paused = pausePenalties({ a: p }, true, 10_000)['a'];
+    expect(penaltyLeft(paused, undefined, 50_000)).toBe(20_000);
+    const going = pausePenalties({ a: paused }, false, 60_000)['a'];
+    expect(penaltyLeft(going, undefined, 65_000)).toBe(15_000);
   });
 });

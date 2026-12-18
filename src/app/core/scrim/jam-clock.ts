@@ -211,13 +211,31 @@ export function clockView(clock: JamClock, now: number): ClockView {
 
 /** Penalty time served by `at`: with a jam clock only jam time counts, else wall time. */
 export function served(p: Penalty, windows: JamWindow[] | null, at: number): number {
-  if (!windows) return p.servedMs + Math.max(0, at - p.since);
+  if (!windows) return p.paused ? p.servedMs : p.servedMs + Math.max(0, at - p.since);
   let ms = p.servedMs;
   for (const w of windows) {
     if (w.seq < p.seq) continue;
     ms += Math.max(0, Math.min(w.end, at) - Math.max(p.since, w.start));
   }
   return ms;
+}
+
+/**
+ * No jam timer: pause (or restart) every penalty clock, e.g. when the jam ends. Paused
+ * penalties keep the time they've served.
+ */
+export function pausePenalties(
+  penalties: Record<string, Penalty>,
+  pause: boolean,
+  now: number,
+): Record<string, Penalty> {
+  const out: Record<string, Penalty> = {};
+  for (const [id, p] of Object.entries(penalties)) {
+    out[id] = pause
+      ? { ...p, servedMs: served(p, null, now), since: now, paused: true }
+      : { ...p, since: now, paused: false };
+  }
+  return out;
 }
 
 /** Penalty time left at `now` (never below 0). */
@@ -251,6 +269,8 @@ export function carryPenalties(
       // Never earlier than it started: a penalty begun just after a jam started counts from then.
       since: Math.max(p.since, after.jamStart ?? at),
       seq: after.seq,
+      // From here the jam clock decides when penalty time runs.
+      paused: false,
     };
   }
   return out;

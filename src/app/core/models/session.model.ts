@@ -103,6 +103,8 @@ export interface Penalty {
   since: number;
   /** The clock's seq when `since` was set. */
   seq: number;
+  /** Without a jam timer, the penalty tracker pauses penalty clocks between jams. */
+  paused?: boolean;
   startedBy: string;
 }
 

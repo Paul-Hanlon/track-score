@@ -17,6 +17,7 @@ import {
   carryPenalties,
   clockView,
   newClock,
+  pausePenalties,
   settle,
 } from '../scrim/jam-clock';
 import { jamKey, jamSeed, jamsPerTurn, scrimFormat } from '../scrim/scrim';
@@ -301,8 +302,28 @@ export class CrewService {
       since: Date.now(),
       seq: c?.seq ?? 0,
       startedBy: uid,
+      // Between jams with the clocks paused, a new penalty waits too.
+      ...(this.penaltiesPaused() ? { paused: true } : {}),
     };
     await updateDoc(ref, { [`penalties.${id}`]: p });
+  }
+
+  /** True while the penalty clocks are paused (only without a jam timer). */
+  penaltiesPaused = computed(() => {
+    const s = this.session();
+    const list = Object.values(s?.penalties ?? {});
+    return !s?.clock && list.length > 0 && list.every((p) => p.paused);
+  });
+
+  /** No jam timer: the penalty tracker pauses or restarts every penalty clock. */
+  async pausePenaltyClocks(pause: boolean): Promise<void> {
+    const ref = this.ref();
+    const s = this.session();
+    if (!ref || !s || s.clock || !s.penalties) return;
+    const next = pausePenalties(s.penalties, pause, Date.now());
+    const u: Record<string, unknown> = {};
+    for (const [id, p] of Object.entries(next)) u[`penalties.${id}`] = p;
+    await updateDoc(ref, u);
   }
 
   async release(id: string): Promise<void> {

@@ -108,3 +108,40 @@ test('crew: volunteers approved, jam timer runs the clock, penalties pause betwe
   await pens.getByRole('button', { name: 'Cancel #12 Jane Smith' }).click();
   await expect(penalty).toHaveCount(0);
 });
+
+test('penalty box without a jam timer: the tracker pauses and resumes penalty clocks', async ({
+  browser,
+}) => {
+  const host = await (await browser.newContext()).newPage();
+  await signInAnonymously(host, 'Host');
+  await host.getByRole('button', { name: /Start a scrim/ }).click();
+  await host.waitForURL('**/lobby');
+  const roomCode = (await host.locator('.room-code').textContent())!.trim();
+  await host.getByRole('button', { name: 'Edit Team 2', exact: true }).click();
+  const sheet = host.getByRole('dialog');
+  await sheet.getByLabel('Add players to Team 2').fill('9 Nova Rush');
+  await sheet.getByRole('button', { name: 'Add 1 player' }).click();
+  await sheet.getByRole('button', { name: 'Done' }).click();
+  await host.getByRole('button', { name: 'Start scrim' }).click();
+  await host.waitForURL(/\/session\/[^/]+$/);
+
+  const pens = await joinAndVolunteer(browser, roomCode, 'Pat Pen', 'Penalty tracker');
+  await host.getByRole('button', { name: 'Volunteers (1)' }).click();
+  await host.getByRole('button', { name: 'Approve Pat Pen' }).click();
+
+  await pens.getByRole('button', { name: /Penalty box/ }).click();
+  await expect(pens.getByRole('button', { name: /pause penalty clocks/ })).toHaveCount(0);
+  await pens.getByRole('button', { name: '#9 Nova Rush', exact: true }).click();
+  const penalty = pens.getByTestId('penalty');
+  await expect(penalty).toContainText('Nova Rush');
+
+  await pens.getByRole('button', { name: /pause penalty clocks/ }).click();
+  await expect(penalty).toContainText('Paused');
+  const frozen = await penalty.locator('.left').textContent();
+  await pens.waitForTimeout(2_000);
+  await expect(penalty.locator('.left')).toHaveText(frozen!);
+
+  await pens.getByRole('button', { name: /resume penalty clocks/ }).click();
+  await expect(penalty).not.toContainText('Paused');
+  await expect(penalty.locator('.left')).not.toHaveText(frozen!, { timeout: 3_000 });
+});

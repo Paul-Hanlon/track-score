@@ -30,7 +30,26 @@ import { PENALTY_STAND_MS, formatClock, penaltyLeft } from '../../core/scrim/jam
         }
       </div>
       @if (!crew.hasJamTimer()) {
-        <p class="hint">No jam timer yet: penalty clocks run without pausing between jams.</p>
+        @if (box().length) {
+          @if (crew.penaltiesPaused()) {
+            <button
+              type="button"
+              class="pill pill-accent pause"
+              (click)="crew.pausePenaltyClocks(false)"
+            >
+              <mat-icon>play_arrow</mat-icon> Jam on · resume penalty clocks
+            </button>
+          } @else {
+            <button
+              type="button"
+              class="pill pill-ink pause"
+              (click)="crew.pausePenaltyClocks(true)"
+            >
+              <mat-icon>pause</mat-icon> Jam over · pause penalty clocks
+            </button>
+          }
+        }
+        <p class="hint">No jam timer: pause the penalty clocks when a jam ends.</p>
       }
 
       @if (box().length) {
@@ -51,7 +70,9 @@ import { PENALTY_STAND_MS, formatClock, penaltyLeft } from '../../core/scrim/jam
                 </button>
               } @else {
                 <span class="left">
-                  @if (p.left <= stand) {
+                  @if (p.paused) {
+                    <small>Paused</small>
+                  } @else if (p.left <= stand) {
                     <small>Stand</small>
                   }
                   {{ fmt(p.left) }}
