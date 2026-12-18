@@ -324,37 +324,22 @@ export class CrewService {
     await updateDoc(ref, { [`penalties.${id}`]: p });
   }
 
-  /**
-   * True while the penalty clocks are paused (only without a jam timer). Any paused penalty
-   * counts, so one started by the other tracker mid-tap still gets a Resume button.
-   */
+  /** True while the penalty clocks are paused (only without a jam timer). */
   penaltiesPaused = computed(() => {
     const s = this.session();
-    return !s?.clock && Object.values(s?.penalties ?? {}).some((p) => p.paused);
+    const list = Object.values(s?.penalties ?? {});
+    return !s?.clock && list.length > 0 && list.every((p) => p.paused);
   });
 
-  /**
-   * No jam timer: the penalty tracker pauses or restarts every penalty clock. Reads the box
-   * fresh, so a penalty the other tracker has just started is included.
-   */
+  /** No jam timer: the penalty tracker pauses or restarts every penalty clock. */
   async pausePenaltyClocks(pause: boolean): Promise<void> {
     const ref = this.ref();
-    if (!ref) return;
-    try {
-      await runTransaction(this.firestore, async (tx) => {
-        const snap = await tx.get(ref);
-        const s = snap.data() as Session | undefined;
-        if (!s || s.clock || !s.penalties) return;
-        const next = pausePenalties(s.penalties, pause, Date.now());
-        const u: Record<string, unknown> = {};
-        for (const [id, p] of Object.entries(next)) {
-          if (p !== s.penalties[id]) u[`penalties.${id}`] = p;
-        }
-        if (Object.keys(u).length) tx.update(ref, u);
-      });
-    } catch (err) {
-      console.warn('Penalty pause rejected', err);
-    }
+    const s = this.session();
+    if (!ref || !s || s.clock || !s.penalties) return;
+    const next = pausePenalties(s.penalties, pause, Date.now());
+    const u: Record<string, unknown> = {};
+    for (const [id, p] of Object.entries(next)) u[`penalties.${id}`] = p;
+    await updateDoc(ref, u);
   }
 
   async release(id: string): Promise<void> {

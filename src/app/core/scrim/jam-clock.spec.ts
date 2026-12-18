@@ -121,21 +121,3 @@ describe('penalty pause without a jam timer', () => {
     expect(penaltyLeft(going, undefined, 65_000)).toBe(15_000);
   });
 });
-
-describe('penalty pause only touches what needs it', () => {
-  it('resuming leaves a running penalty with its time', () => {
-    const running: Penalty = {
-      team: 'team1',
-      player: '1',
-      servedMs: 0,
-      since: 0,
-      seq: 0,
-      startedBy: 'u',
-    };
-    const held: Penalty = { ...running, player: '2', servedMs: 5_000, since: 0, paused: true };
-    const out = pausePenalties({ running, held }, false, 10_000);
-    expect(out['running']).toBe(running);
-    expect(penaltyLeft(out['running'], undefined, 10_000)).toBe(20_000);
-    expect(out['held'].paused).toBe(false);
-  });
-});
