@@ -1,79 +1,36 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { SessionService } from '../../core/services/session.service';
 import { TeamKey } from '../../core/models/session.model';
 import {
   SCRIM_LETTERS,
   SCRIM_TEAMS,
-  isValidTime,
-  offTeam,
-  periodTimeLabel,
+  nextOffJam,
+  jamsPerTurn,
   scoringPeriodsFor,
+  scrimFormat,
   scrimTeamName,
 } from '../../core/scrim/scrim';
 import { TeamConfigComponent } from './team-config.component';
 import { ScrimRosterEditorComponent } from './scrim-roster-editor.component';
+import { ScrimRunningOrderComponent } from './scrim-running-order.component';
+import { ScrimTopsComponent } from './scrim-tops.component';
 
-/** Lobby section for a scrim: running order, team names and each team's scorers. */
+/** Lobby section for a scrim: running order, team names, rosters and each team's scorers. */
 @Component({
   selector: 'app-scrim-setup',
-  imports: [MatIconModule, TeamConfigComponent, ScrimRosterEditorComponent],
+  imports: [
+    MatIconModule,
+    TeamConfigComponent,
+    ScrimRosterEditorComponent,
+    ScrimRunningOrderComponent,
+    ScrimTopsComponent,
+  ],
   template: `
     @if (session(); as s) {
       @if (s.scrim; as scrim) {
-        <section class="card-section schedule" data-testid="scrim-schedule">
-          <div class="section-head">
-            <span class="kicker">Running order</span>
-            <h2>{{ scrim.periods.length }} periods · off team keeps score</h2>
-          </div>
-          <ol class="schedule-list">
-            @for (p of scrim.periods; track $index; let i = $index) {
-              <li [class.current]="i + 1 === scrim.currentPeriod">
-                <span class="pn">P{{ i + 1 }}</span>
-                <span class="match">
-                  @for (t of p.teams; track t; let first = $first) {
-                    @if (!first) {
-                      <span class="v">v</span>
-                    }
-                    <span class="side">
-                      <span class="jersey-dot" [class.black]="p.white !== t"></span
-                      >{{ teamName(t) }}
-                    </span>
-                  }
-                </span>
-                <span class="scorer">
-                  <mat-icon>edit_note</mat-icon>{{ teamName(offTeam(p)) }}
-                </span>
-                <span class="timing" data-testid="period-timing">
-                  @if (isHost()) {
-                    <input
-                      type="time"
-                      class="time-input"
-                      [value]="p.start ?? ''"
-                      (change)="setStart(i, $event)"
-                      [attr.aria-label]="'Period ' + (i + 1) + ' first whistle'"
-                    />
-                    <input
-                      type="number"
-                      class="minutes-input"
-                      min="1"
-                      max="120"
-                      [value]="p.minutes ?? ''"
-                      (change)="setMinutes(i, $event)"
-                      [attr.aria-label]="'Period ' + (i + 1) + ' length in minutes'"
-                    />
-                    <span class="unit">min</span>
-                    @if (timeLabel(p); as label) {
-                      <span class="ends">→ {{ label.split('–')[1] }}</span>
-                    }
-                  } @else {
-                    {{ timeLabel(p) || 'No time set' }}
-                  }
-                </span>
-              </li>
-            }
-          </ol>
-        </section>
+        <app-scrim-running-order />
+        <app-scrim-tops />
 
         <div class="teams-row">
           @for (t of scrimTeams; track t) {
@@ -97,7 +54,16 @@ import { ScrimRosterEditorComponent } from './scrim-roster-editor.component';
               }
               <div class="scorers">
                 <span class="scorers-label">
-                  Scorers · periods {{ scoringPeriods(t).join(' & ') }}
+                  @if (isJams()) {
+                    @if (perTurn() === 1) {
+                      Scorers · every 3rd jam, starting jam {{ firstOffJam(t) }}
+                    } @else {
+                      Scorers · {{ perTurn() }} jams in a row every {{ 3 * perTurn() }}, starting
+                      jam {{ firstOffJam(t) }}
+                    }
+                  } @else {
+                    Scorers · periods {{ scoringPeriods(t).join(', ') }}
+                  }
                 </span>
                 <div class="scorer-chips">
                   @for (uid of scrim.keepers[t]; track uid) {
@@ -128,17 +94,6 @@ import { ScrimRosterEditorComponent } from './scrim-roster-editor.component';
       display: flex;
       flex-direction: column;
       gap: var(--space-lg);
-    }
-
-    .section-head {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-xs);
-
-      h2 {
-        font-family: var(--font-display);
-        font-size: 1.25rem;
-      }
     }
 
     .teams-row {
@@ -195,123 +150,6 @@ import { ScrimRosterEditorComponent } from './scrim-roster-editor.component';
       letter-spacing: 0.04em;
     }
 
-    .card-section {
-      background: var(--color-surface);
-      border: var(--stroke) solid var(--color-border-strong);
-      border-radius: var(--radius-card);
-      box-shadow: var(--shadow-hard);
-      padding: var(--space-lg);
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-md);
-    }
-
-    .schedule-list {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-
-      li {
-        display: grid;
-        grid-template-columns: 2.25rem 1fr auto;
-        align-items: center;
-        gap: var(--space-sm);
-        padding: 8px var(--space-sm);
-        border-bottom: 1px solid var(--color-border);
-        border-radius: var(--radius-sm);
-
-        &:last-child {
-          border-bottom: none;
-        }
-
-        &.current {
-          background: var(--color-accent);
-          border-bottom-color: transparent;
-        }
-      }
-
-      .pn {
-        font-family: var(--font-mono);
-        font-weight: 700;
-        font-size: 0.8125rem;
-      }
-
-      .match {
-        display: flex;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 6px;
-        font-family: var(--font-display);
-        font-weight: 600;
-        min-width: 0;
-      }
-
-      .side {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-      }
-
-      .v {
-        font-family: var(--font-mono);
-        font-size: 0.75rem;
-        color: var(--color-text-muted);
-      }
-
-      .timing {
-        grid-column: 2 / -1;
-        display: flex;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 6px;
-        font-family: var(--font-mono);
-        font-size: 0.8125rem;
-        color: var(--color-text-secondary);
-      }
-
-      .time-input,
-      .minutes-input {
-        font-family: var(--font-mono);
-        font-size: 0.875rem;
-        padding: 2px 6px;
-        border: 1.5px solid var(--color-border-strong);
-        border-radius: var(--radius-sm);
-        background: var(--color-surface);
-        color: var(--color-text);
-      }
-
-      .minutes-input {
-        width: 4em;
-      }
-
-      .scorer {
-        display: inline-flex;
-        align-items: center;
-        gap: 2px;
-        font-size: 0.8125rem;
-        color: var(--color-text-secondary);
-
-        mat-icon {
-          font-size: 18px;
-          width: 18px;
-          height: 18px;
-        }
-      }
-    }
-
-    .jersey-dot {
-      flex: none;
-      width: 12px;
-      height: 12px;
-      border-radius: 50%;
-      border: 1.5px solid var(--color-border-strong);
-      background: #fafafa;
-
-      &.black {
-        background: #212121;
-      }
-    }
-
     .scorers {
       display: flex;
       flex-direction: column;
@@ -359,7 +197,6 @@ export class ScrimSetupComponent {
 
   scrimTeams = SCRIM_TEAMS;
   letters = SCRIM_LETTERS;
-  offTeam = offTeam;
 
   teamName(team: TeamKey): string {
     const s = this.session();
@@ -371,22 +208,18 @@ export class ScrimSetupComponent {
     return scrim ? scoringPeriodsFor(scrim, team) : [];
   }
 
+  isJams = computed(() => {
+    const scrim = this.session()?.scrim;
+    return !!scrim && scrimFormat(scrim) === 'jams';
+  });
+
+  perTurn = computed(() => jamsPerTurn(this.session()?.scrim));
+
+  firstOffJam(team: TeamKey): number {
+    return nextOffJam(0, team, this.perTurn());
+  }
+
   isHost = this.sessionService.isHost;
-  timeLabel = periodTimeLabel;
-
-  setStart(index: number, event: Event): void {
-    const value = (event.target as HTMLInputElement).value;
-    const period = this.session()?.scrim?.periods[index];
-    if (!period || !isValidTime(value)) return;
-    this.sessionService.setScrimPeriodTiming(index, value, period.minutes ?? 15);
-  }
-
-  setMinutes(index: number, event: Event): void {
-    const minutes = Math.round(Number((event.target as HTMLInputElement).value));
-    const period = this.session()?.scrim?.periods[index];
-    if (!period?.start || !(minutes >= 1 && minutes <= 120)) return;
-    this.sessionService.setScrimPeriodTiming(index, period.start, minutes);
-  }
 
   removeScorer(uid: string): void {
     this.sessionService.demoteToViewer(uid);

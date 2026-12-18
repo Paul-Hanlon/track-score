@@ -15,15 +15,19 @@ import { TeamKey } from '../../core/models/session.model';
 import {
   SCRIM_LETTERS,
   SCRIM_TEAMS,
+  periodTimeLabel,
+  scrimFormat,
   scrimTeamName,
+  teamJamCycle,
+  jamsPerTurn,
   teamRunningOrder,
 } from '../../core/scrim/scrim';
 import { BrandHeaderComponent } from '../../shared/components/brand-header.component';
 
 /**
- * Swipe-through team cards for a scrim: each team's players and its six periods
- * in order (who it plays, in which jersey, when it's off scoring). Shown when
- * someone first joins, and from the scoreboard's Rosters button.
+ * Swipe-through team cards for a scrim: each team's players and its running order (who it
+ * plays, in which jersey, when it's off scoring), by period or by jam. Shown when someone
+ * first joins, and from the scoreboard's Rosters button.
  */
 @Component({
   selector: 'app-scrim-rosters',
@@ -78,25 +82,57 @@ import { BrandHeaderComponent } from '../../shared/components/brand-header.compo
                   </ul>
                 </section>
 
-                <section>
-                  <h3>Periods in order</h3>
-                  <ol class="games">
-                    @for (g of order(team); track g.n) {
-                      <li [class.off]="!g.playing" [class.current]="g.n === scrim.currentPeriod">
-                        <span class="pn">P{{ g.n }}</span>
-                        <span class="time">{{ g.period.start ?? '' }}</span>
-                        @if (g.playing) {
-                          <span class="what">
-                            <span class="jersey-dot" [class.black]="g.jersey === 'black'"></span>
-                            {{ g.jersey === 'white' ? 'White' : 'Black' }} v {{ name(g.opponent!) }}
-                          </span>
-                        } @else {
-                          <span class="what"><mat-icon>edit_note</mat-icon> Off · scoring</span>
-                        }
-                      </li>
-                    }
-                  </ol>
-                </section>
+                @if (isJams()) {
+                  <section>
+                    <h3>Jam rotation</h3>
+                    <ol class="games cycle" data-testid="team-jam-cycle">
+                      @for (g of jamCycle(team); track g.n) {
+                        <li [class.off]="!g.playing">
+                          <span class="pn">{{ g.label }}</span>
+
+                          @if (g.playing) {
+                            <span class="what">
+                              <span class="jersey-dot" [style.background]="g.top!.hex"></span>
+                              {{ g.top!.name }} v
+                              {{ name(g.opponent!) }}
+                            </span>
+                          } @else {
+                            <span class="what"><mat-icon>edit_note</mat-icon> Off · scoring</span>
+                          }
+                        </li>
+                      }
+                    </ol>
+                    <p class="count">
+                      Repeats every {{ 6 * perTurn() }} jams, right through
+                      {{ scrim.periods.length }}
+                      {{ scrim.periods.length === 1 ? 'period' : 'periods' }}
+                      @if (periodTimes(); as times) {
+                        ({{ times }})
+                      }
+                    </p>
+                  </section>
+                } @else {
+                  <section>
+                    <h3>Periods in order</h3>
+                    <ol class="games">
+                      @for (g of order(team); track g.n) {
+                        <li [class.off]="!g.playing" [class.current]="g.n === scrim.currentPeriod">
+                          <span class="pn">P{{ g.n }}</span>
+                          <span class="time">{{ g.period.start ?? '' }}</span>
+                          @if (g.playing) {
+                            <span class="what">
+                              <span class="jersey-dot" [style.background]="g.top!.hex"></span>
+                              {{ g.top!.name }} v
+                              {{ name(g.opponent!) }}
+                            </span>
+                          } @else {
+                            <span class="what"><mat-icon>edit_note</mat-icon> Off · scoring</span>
+                          }
+                        </li>
+                      }
+                    </ol>
+                  </section>
+                }
               </div>
             </article>
           }
@@ -318,11 +354,10 @@ import { BrandHeaderComponent } from '../../shared/components/brand-header.compo
       height: 12px;
       border-radius: 50%;
       border: 1.5px solid var(--color-border-strong);
-      background: #fafafa;
+    }
 
-      &.black {
-        background: #212121;
-      }
+    .games.cycle li {
+      grid-template-columns: 3.75rem 1fr;
     }
 
     .players {
@@ -419,6 +454,22 @@ export class ScrimRostersComponent implements OnInit, OnDestroy {
     for (const t of SCRIM_TEAMS) out[t] = scrim ? teamRunningOrder(scrim, t) : [];
     return out;
   });
+
+  isJams = computed(() => {
+    const scrim = this.session()?.scrim;
+    return !!scrim && scrimFormat(scrim) === 'jams';
+  });
+
+  jamCycle(team: TeamKey) {
+    const scrim = this.session()?.scrim;
+    return scrim ? teamJamCycle(scrim, team) : [];
+  }
+
+  perTurn = computed(() => jamsPerTurn(this.session()?.scrim));
+
+  periodTimes = computed(() =>
+    (this.session()?.scrim?.periods ?? []).map(periodTimeLabel).filter(Boolean).join(', '),
+  );
 
   ngOnInit(): void {
     this.sessionIdParam = this.route.snapshot.paramMap.get('sessionId')!;

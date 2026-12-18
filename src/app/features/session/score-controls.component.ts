@@ -3,7 +3,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { ScoreService } from '../../core/services/score.service';
 import { SessionService } from '../../core/services/session.service';
 import { TeamKey } from '../../core/models/session.model';
-import { periodScore } from '../../core/scrim/scrim';
+import { scoreAt } from '../../core/scrim/scrim';
 
 @Component({
   selector: 'app-score-controls',
@@ -47,7 +47,9 @@ import { periodScore } from '../../core/scrim/scrim';
       box-shadow: var(--shadow-hard);
       cursor: pointer;
       touch-action: manipulation;
-      transition: transform 0.08s ease, box-shadow 0.08s ease;
+      transition:
+        transform 0.08s ease,
+        box-shadow 0.08s ease;
 
       &:not(:disabled):active {
         transform: translate(1px, 2px);
@@ -82,15 +84,15 @@ export class ScoreControlsComponent {
   private sessionService = inject(SessionService);
 
   team = input.required<TeamKey>();
-  /** Set for scrims: the period whose isolated score these buttons change. */
-  period = input<number | null>(null);
+  /** Set for scrims: the period or jam (`p3`, `j14`) whose isolated score these buttons change. */
+  scoreKey = input<string | null>(null);
 
   scoreIsZero = computed(() => {
     const session = this.sessionService.currentSession();
-    const period = this.period();
+    const key = this.scoreKey();
     const score =
-      period !== null && session?.scrim
-        ? periodScore(session.scrim, period, this.team())
+      key !== null && session?.scrim
+        ? scoreAt(session.scrim, key, this.team())
         : session?.teams[this.team()]?.score;
     return score === undefined || score <= 0;
   });
@@ -98,16 +100,16 @@ export class ScoreControlsComponent {
   increment(): void {
     const id = this.sessionService.sessionId();
     if (!id) return;
-    const period = this.period();
-    if (period !== null) this.scoreService.adjustScrimScore(id, period, this.team(), 1);
+    const key = this.scoreKey();
+    if (key !== null) this.scoreService.adjustScrimScore(id, key, this.team(), 1);
     else this.scoreService.incrementScore(id, this.team());
   }
 
   decrement(): void {
     const id = this.sessionService.sessionId();
     if (!id) return;
-    const period = this.period();
-    if (period !== null) this.scoreService.adjustScrimScore(id, period, this.team(), -1);
+    const key = this.scoreKey();
+    if (key !== null) this.scoreService.adjustScrimScore(id, key, this.team(), -1);
     else this.scoreService.decrementScore(id, this.team());
   }
 }

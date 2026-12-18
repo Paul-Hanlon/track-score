@@ -70,6 +70,16 @@ test.describe('Scrim', () => {
     await expect(timings.nth(5)).toContainText('→ 13:50');
     await timings.nth(1).getByLabel('Period 2 first whistle').fill('12:10');
     await expect(timings.nth(1)).toContainText('→ 12:30');
+    // Host picks red instead of white for the first top
+    await expect(host.getByTestId('scrim-tops')).toContainText(
+      '2 colours · teams swap between two',
+    );
+    await host.getByRole('button', { name: 'Top 1: Red' }).click();
+    await expect(host.getByTestId('top-slot').first()).toContainText('Top 1 · Red');
+    await expect(host.getByRole('button', { name: 'Top 1: Red' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     // No standard-session controls
     await expect(host.getByRole('button', { name: /Add Team 3/ })).toHaveCount(0);
     await expect(host.getByText('Team Colour')).toHaveCount(0);
@@ -103,8 +113,8 @@ test.describe('Scrim', () => {
     await expect(scorerC.getByTestId('scrim-period-time')).toHaveText('11:40–12:00');
     await expect(scorerB.locator('app-score-controls')).toHaveCount(0);
     await expect(scorerC.locator('.team-panel').first()).toContainText('Rockets');
-    await expect(scorerC.locator('.team-panel').first().locator('.jersey-tag')).toHaveText('white');
-    await expect(scorerC.locator('.team-panel').last().locator('.jersey-tag')).toHaveText('black');
+    await expect(scorerC.locator('.team-panel').first().locator('.jersey-tag')).toHaveText('Red');
+    await expect(scorerC.locator('.team-panel').last().locator('.jersey-tag')).toHaveText('Black');
 
     await score(scorerC, 0, 3); // A 3
     await score(scorerC, 1, 1); // B 1
@@ -146,7 +156,7 @@ test.describe('Scrim', () => {
     // Period 4: A v B, C scoring
     await host.getByRole('button', { name: /Next: period 4/ }).click();
     await expectPeriod(scorerC, 4);
-    await expect(scorerC.locator('.team-panel').first().locator('.jersey-tag')).toHaveText('black');
+    await expect(scorerC.locator('.team-panel').first().locator('.jersey-tag')).toHaveText('Black');
     await score(scorerC, 0, 1); // A 1
     await score(scorerC, 1, 1); // B 1
 
@@ -350,5 +360,173 @@ test.describe('Scrim', () => {
 
     await hostCtx.close();
     await ctx.close();
+  });
+
+  test('jam rotation: the scorer hands over every jam, the host picks the number of periods', async ({
+    browser,
+  }) => {
+    test.setTimeout(120_000);
+    const hostCtx = await browser.newContext();
+    const host = await hostCtx.newPage();
+    await signInAnonymously(host, 'Coach');
+    await host.getByRole('button', { name: 'Set up scrim' }).click();
+    await host.waitForURL('**/lobby');
+    const roomCode = (await host.locator('.room-code').textContent())!.trim();
+
+    // Switch the running order to jams and add a third period
+    const schedule = host.getByTestId('scrim-schedule');
+    await expect(host.getByRole('radio', { name: 'By period' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    await host.getByRole('radio', { name: 'By jam' }).click();
+    await expect(schedule.getByRole('heading')).toContainText('2 periods · teams rotate every jam');
+    await expect(host.getByTestId('jam-rotation').locator('li')).toHaveCount(6);
+    await expect(host.getByTestId('jam-rotation').locator('li').nth(1)).toContainText('Team B');
+    await expect(host.getByTestId('period-timing')).toHaveCount(2);
+    await expect(host.getByLabel('Period 2 first whistle')).toHaveValue('12:20');
+    await host.getByRole('button', { name: 'More periods' }).click();
+    await expect(host.getByTestId('period-count')).toHaveText('3');
+    await expect(host.getByTestId('period-timing')).toHaveCount(3);
+    await expect(host.getByLabel('Period 3 first whistle')).toHaveValue('13:00');
+    await expect(host.getByTestId('scrim-team-card').nth(2)).toContainText(
+      'every 3rd jam, starting jam 1',
+    );
+
+    // Three top colours: every team keeps its own, Team C in blue
+    await host.getByRole('radio', { name: '3 colours' }).click();
+    await expect(host.getByTestId('scrim-tops')).toContainText('each team keeps its own top');
+    await expect(host.getByTestId('top-slot')).toHaveCount(3);
+    await host.getByRole('button', { name: 'Team C: Blue' }).click();
+    await expect(host.getByTestId('top-slot').nth(2)).toContainText('Team C · Blue');
+
+    const ann = await joinAs(browser, 'Ann', roomCode);
+    const cat = await joinAs(browser, 'Cat', roomCode);
+    await assignScorer(host, 'Ann', 'Team A');
+    await assignScorer(host, 'Cat', 'Team C');
+
+    // Joiners' roster cards show their part in the rotation
+    await cat.getByRole('button', { name: 'Team rosters' }).click();
+    await cat.waitForURL('**/teams');
+    const cycle = cat.getByTestId('team-jam-cycle').first();
+    await expect(cycle.locator('li').nth(0)).toContainText('White v Team B');
+    await expect(cycle.locator('li').nth(2)).toContainText('White v Team C');
+    await expect(cycle.locator('li').nth(1)).toContainText('Off · scoring');
+    await cat.getByRole('button', { name: 'Go to scoreboard' }).click();
+    await cat.waitForURL(/\/session\/[^/]+$/);
+
+    // Jam 1: A v B, C scores
+    await expect(cat.getByTestId('scrim-jam')).toHaveText('Jam 1');
+    await expect(cat.getByTestId('scrim-duty')).toContainText("You're scoring jam 1");
+    await expect(cat.locator('app-score-controls')).toHaveCount(2);
+    await expect(ann.locator('app-score-controls')).toHaveCount(0);
+    await expect(ann.getByTestId('scrim-duty')).toContainText('you score jam 2');
+    await expect(ann.getByRole('button', { name: 'Next jam' })).toHaveCount(0);
+    await score(cat, 0, 2); // A 2
+    await score(cat, 1, 1); // B 1
+
+    // Cat hands over: jam 2 is B v C and Ann's phone takes the controls
+    await expect(cat.getByRole('button', { name: 'Next jam' })).toContainText('Team B v Team C');
+    await cat.getByRole('button', { name: 'Next jam' }).click();
+    await expect(ann.getByTestId('scrim-jam')).toHaveText('Jam 2');
+    await expect(ann.getByTestId('scrim-duty')).toContainText("You're scoring jam 2");
+    await expect(ann.locator('app-score-controls')).toHaveCount(2);
+    await expect(cat.locator('app-score-controls')).toHaveCount(0);
+    await expect(cat.getByTestId('scrim-duty')).toContainText('you score jam 4');
+    await expect(ann.locator('.team-panel').first()).toContainText('Team B');
+    await expect(ann.locator('.team-panel').first().locator('.team-score')).toHaveText('0');
+    await expect(ann.locator('.team-panel').last().locator('.jersey-tag')).toHaveText('Blue');
+    await score(ann, 1, 3); // C 3
+
+    // Ann hands over to jam 3 (C v A, B scores; B has no scorer so the host moves it on)
+    await ann.getByRole('button', { name: 'Next jam' }).click();
+    await expect(ann.getByTestId('scrim-jam')).toHaveText('Jam 3');
+    await expect(ann.locator('app-score-controls')).toHaveCount(0);
+    await host.getByRole('button', { name: 'Go to Scoreboard' }).click();
+    await host.waitForURL(/\/session\/[^/]+$/);
+    await expect(host.getByTestId('scrim-jam')).toHaveText('Jam 3');
+    await host.getByRole('button', { name: 'Next jam' }).click();
+
+    // Jam 4: A v B again, still in their own tops; the A v B running total carries on
+    await expect(cat.getByTestId('scrim-jam')).toHaveText('Jam 4');
+    await expect(cat.locator('app-score-controls')).toHaveCount(2);
+    await expect(cat.locator('.team-panel').first().locator('.jersey-tag')).toHaveText('White');
+    await expect(cat.getByTestId('matchup-total').first()).toContainText('2 in all');
+    await score(cat, 0, 1); // A 1
+    await expect(cat.getByTestId('matchup-total').first()).toContainText('3 in all');
+
+    // Host moves periods independently of jams
+    await host.getByRole('button', { name: /Next: period 2/ }).click();
+    await expectPeriod(cat, 2);
+    await expect(cat.getByTestId('scrim-jam')).toHaveText('Jam 4');
+
+    // Results add every jam up by matchup
+    await host.getByRole('button', { name: /Next: period 3/ }).click();
+    await host.getByRole('button', { name: /Finish scrim/ }).click();
+    await expect(cat.getByRole('heading', { name: 'Scrim results' })).toBeVisible();
+    await expect(cat.getByText('Full time · 4 jams')).toBeVisible();
+    await expect(cat.getByRole('heading', { name: 'Every jam' })).toBeVisible();
+    // A: 2+1 = 3 (1 against) | B: 1 | C: 3 (0 against) → A and C tie on 3, C ahead on difference
+    const rows = cat.getByTestId('standings').locator('tbody tr');
+    await expect(rows.nth(0)).toContainText('Team C');
+    await expect(rows.nth(1)).toContainText('Team A');
+    await expect(cat.getByTestId('head-to-head').first()).toContainText('3 – 1');
+    await expect(cat.getByTestId('head-to-head').first()).toContainText('2 jams');
+
+    await hostCtx.close();
+  });
+
+  test('jams in a row: the same pair plays several jams before the rotation moves on', async ({
+    browser,
+  }) => {
+    test.setTimeout(90_000);
+    const hostCtx = await browser.newContext();
+    const host = await hostCtx.newPage();
+    await signInAnonymously(host, 'Coach');
+    await host.getByRole('button', { name: 'Set up scrim' }).click();
+    await host.waitForURL('**/lobby');
+    const roomCode = (await host.locator('.room-code').textContent())!.trim();
+
+    // Not offered for period scrims
+    await expect(host.getByRole('button', { name: 'More jams in a row' })).toHaveCount(0);
+    await host.getByRole('radio', { name: 'By jam' }).click();
+    await expect(host.getByTestId('jams-per-turn')).toHaveText('1');
+    await host.getByRole('button', { name: 'More jams in a row' }).click();
+    await expect(host.getByTestId('jams-per-turn')).toHaveText('2');
+    const schedule = host.getByTestId('scrim-schedule');
+    await expect(schedule.getByRole('heading')).toContainText('teams rotate every 2 jams');
+    await expect(host.getByTestId('jam-rotation')).toContainText('repeats every 12 jams');
+    await expect(host.getByTestId('jam-rotation').locator('li').nth(1)).toContainText('J3–4');
+    await expect(host.getByTestId('scrim-team-card').nth(0)).toContainText(
+      '2 jams in a row every 6, starting jam 3',
+    );
+
+    const ann = await joinAs(browser, 'Ann', roomCode);
+    const cat = await joinAs(browser, 'Cat', roomCode);
+    await assignScorer(host, 'Ann', 'Team A');
+    await assignScorer(host, 'Cat', 'Team C');
+
+    // Jams 1 and 2 are both A v B, so Cat keeps scoring
+    await expect(cat.getByTestId('scrim-duty')).toContainText("You're scoring jam 1");
+    await expect(ann.getByTestId('scrim-duty')).toContainText('you score jam 3');
+    await score(cat, 0, 2);
+    await expect(cat.getByRole('button', { name: 'Next jam' })).toContainText(
+      'Team A v Team B · Team C scores',
+    );
+    await cat.getByRole('button', { name: 'Next jam' }).click();
+    await expect(cat.getByTestId('scrim-duty')).toContainText("You're scoring jam 2");
+    await expect(cat.locator('.team-panel').first().locator('.team-score')).toHaveText('0');
+    await expect(cat.getByTestId('matchup-total').first()).toContainText('2 in all');
+    await score(cat, 1, 1);
+
+    // Then B v C for jams 3 and 4, scored by Ann
+    await cat.getByRole('button', { name: 'Next jam' }).click();
+    await expect(ann.getByTestId('scrim-duty')).toContainText("You're scoring jam 3");
+    await expect(ann.locator('.team-panel').first()).toContainText('Team B');
+    await expect(cat.getByTestId('scrim-duty')).toContainText('you score jam 7');
+
+    // Locked once scoring has started
+    await expect(host.getByRole('button', { name: 'More jams in a row' })).toBeDisabled();
+    await hostCtx.close();
   });
 });

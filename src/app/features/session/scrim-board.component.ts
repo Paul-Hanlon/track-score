@@ -1,22 +1,31 @@
 import { Component, computed, inject } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { SessionService } from '../../core/services/session.service';
-import { ScrimPeriod, TeamKey } from '../../core/models/session.model';
+import { Matchup, ScrimPeriod, TeamKey } from '../../core/models/session.model';
 import {
-  jerseyOf,
-  offTeam,
   addMinutes,
-  periodScore,
+  nextOffJam,
+  offTeam,
+  periodMatchup,
   periodTimeLabel,
+  jamKey,
+  jamMatchup,
+  jamsPerTurn,
+  scoreAt,
   scoringPeriodsFor,
+  scrimFormat,
   scrimTeamName,
+  scrimTops,
+  topFor,
+  TopColour,
 } from '../../core/scrim/scrim';
 import { ScoreControlsComponent } from './score-controls.component';
 import { ScrimResultsComponent } from './scrim-results.component';
+import { ScrimJamBarComponent } from './scrim-jam-bar.component';
 
 @Component({
   selector: 'app-scrim-board',
-  imports: [MatIconModule, ScoreControlsComponent, ScrimResultsComponent],
+  imports: [MatIconModule, ScoreControlsComponent, ScrimResultsComponent, ScrimJamBarComponent],
   template: `
     @if (session(); as s) {
       @if (s.scrim; as scrim) {
@@ -25,6 +34,9 @@ import { ScrimResultsComponent } from './scrim-results.component';
         } @else {
           @let period = scrim.periods[scrim.currentPeriod - 1];
           @let n = scrim.currentPeriod;
+          @let m = sessionService.scrimMatchup()!;
+          @let key = sessionService.scrimScoreKey()!;
+          @let jam = scrim.currentJam ?? 1;
 
           <div class="period-bar">
             <div class="period-count" data-testid="scrim-period">
@@ -38,7 +50,12 @@ import { ScrimResultsComponent } from './scrim-results.component';
               }
               <span class="off-line">
                 <mat-icon>edit_note</mat-icon>
-                <span>{{ name(offTeam(period)) }} scoring</span>
+                <span>
+                  @if (isJams()) {
+                    <b data-testid="scrim-jam">Jam {{ jam }}</b> ·
+                  }
+                  {{ name(offTeam(m)) }} scoring</span
+                >
               </span>
             </div>
             <div class="room-code-tag">{{ s.roomCode }}</div>
@@ -48,15 +65,21 @@ import { ScrimResultsComponent } from './scrim-results.component';
             @if (sessionService.amScrimScoring()) {
               <div class="duty duty-on" data-testid="scrim-duty">
                 <mat-icon>sports</mat-icon>
-                You're scoring period {{ n }}
-                @if (endTime(period); as end) {
-                  · until {{ end }}
+                @if (isJams()) {
+                  You're scoring jam {{ jam }}
+                } @else {
+                  You're scoring period {{ n }}
+                  @if (endTime(period); as end) {
+                    · until {{ end }}
+                  }
                 }
               </div>
             } @else {
               <div class="duty" data-testid="scrim-duty">
                 <mat-icon>schedule</mat-icon>
-                @if (nextDuty(); as next) {
+                @if (isJams()) {
+                  {{ name(team) }} playing · you score jam {{ nextJamDuty(jam, team, perTurn()) }}
+                } @else if (nextDuty(); as next) {
                   {{ name(team) }} playing · you score period {{ next }}
                   @if (scrim.periods[next - 1].start; as start) {
                     at {{ start }}
@@ -69,13 +92,19 @@ import { ScrimResultsComponent } from './scrim-results.component';
           }
 
           <div class="scrim-board">
-            @for (team of period.teams; track team; let first = $first) {
-              <div class="team-panel" [class.jersey-black]="jersey(period, team) === 'black'">
-                <span class="jersey-tag">{{ jersey(period, team) }}</span>
+            @for (team of m.teams; track team; let first = $first) {
+              @let top = topOf(m, team);
+              <div class="team-panel" [style.background]="top.hex" [style.color]="top.ink">
+                <span class="jersey-tag">{{ top.name }}</span>
                 <div class="team-name">{{ name(team) }}</div>
-                <div class="team-score">{{ score(n, team) }}</div>
+                <div class="team-score">{{ score(key, team) }}</div>
+                @if (isJams()) {
+                  <div class="matchup-total" data-testid="matchup-total">
+                    {{ matchupTotal(team, m.teams[first ? 1 : 0]) }} in all
+                  </div>
+                }
                 @if (sessionService.amScrimScoring()) {
-                  <app-score-controls [team]="team" [period]="n" />
+                  <app-score-controls [team]="team" [scoreKey]="key" />
                 }
               </div>
               @if (first) {
@@ -83,6 +112,10 @@ import { ScrimResultsComponent } from './scrim-results.component';
               }
             }
           </div>
+
+          @if (isJams() && (sessionService.amScrimScoring() || sessionService.isHost())) {
+            <app-scrim-jam-bar />
+          }
 
           @if (sessionService.isHost()) {
             <div class="host-bar">
@@ -100,10 +133,17 @@ import { ScrimResultsComponent } from './scrim-results.component';
                 <button type="button" class="pill pill-primary grow" (click)="goTo(n + 1)">
                   <span class="next-text">
                     <span>Next: period {{ n + 1 }}</span>
-                    <span class="next-matchup"
-                      >{{ next.start ? next.start + ' · ' : '' }}{{ name(next.teams[0]) }} v
-                      {{ name(next.teams[1]) }}</span
-                    >
+                    @if (isJams()) {
+                      @if (next.start) {
+                        <span class="next-matchup">{{ next.start }}</span>
+                      }
+                    } @else {
+                      @let nm = matchup(next);
+                      <span class="next-matchup"
+                        >{{ next.start ? next.start + ' · ' : '' }}{{ name(nm.teams[0]) }} v
+                        {{ name(nm.teams[1]) }}</span
+                      >
+                    }
                   </span>
                   <mat-icon>chevron_right</mat-icon>
                 </button>
@@ -256,11 +296,6 @@ import { ScrimResultsComponent } from './scrim-results.component';
       overflow: hidden;
     }
 
-    .team-panel.jersey-black {
-      background: #212121;
-      color: #ffffff;
-    }
-
     .jersey-tag {
       position: absolute;
       top: 10px;
@@ -282,6 +317,16 @@ import { ScrimResultsComponent } from './scrim-results.component';
       text-transform: uppercase;
       letter-spacing: 0.15em;
       text-align: center;
+    }
+
+    .matchup-total {
+      padding: 2px 10px;
+      border-radius: 999px;
+      border: 1.5px solid currentColor;
+      font-family: var(--font-mono);
+      font-size: 0.6875rem;
+      letter-spacing: 0.05em;
+      opacity: 0.75;
     }
 
     .team-score {
@@ -366,7 +411,35 @@ export class ScrimBoardComponent {
 
   offTeam = offTeam;
   timeLabel = periodTimeLabel;
-  jersey = jerseyOf;
+  matchup = periodMatchup;
+  nextJamDuty = nextOffJam;
+
+  private tops = computed(() => scrimTops(this.session()?.scrim));
+
+  topOf(m: Matchup, team: TeamKey): TopColour {
+    return topFor(this.tops(), m, team);
+  }
+
+  perTurn = computed(() => jamsPerTurn(this.session()?.scrim));
+
+  isJams = computed(() => {
+    const scrim = this.session()?.scrim;
+    return !!scrim && scrimFormat(scrim) === 'jams';
+  });
+
+  /** Jams format: everything a team has scored against this opponent so far. */
+  matchupTotal(team: TeamKey, opponent: TeamKey): number {
+    const scrim = this.session()?.scrim;
+    if (!scrim) return 0;
+    let total = 0;
+    for (let n = 1; n <= (scrim.currentJam ?? 1); n++) {
+      const m = jamMatchup(n, this.perTurn());
+      if (m.teams.includes(team) && m.teams.includes(opponent)) {
+        total += scoreAt(scrim, jamKey(n), team);
+      }
+    }
+    return total;
+  }
 
   /** The next period (from now) in which my team sits out and I keep score. */
   nextDuty = computed(() => {
@@ -385,9 +458,9 @@ export class ScrimBoardComponent {
     return s ? scrimTeamName(s, team) : '';
   }
 
-  score(n: number, team: TeamKey): number {
+  score(key: string, team: TeamKey): number {
     const scrim = this.session()?.scrim;
-    return scrim ? periodScore(scrim, n, team) : 0;
+    return scrim ? scoreAt(scrim, key, team) : 0;
   }
 
   goTo(n: number): void {

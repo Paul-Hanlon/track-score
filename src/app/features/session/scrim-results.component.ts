@@ -1,8 +1,16 @@
 import { Component, OnDestroy, computed, inject, signal } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { SessionService } from '../../core/services/session.service';
-import { TeamKey } from '../../core/models/session.model';
-import { Standing, computeScrimResults, ordinal, scrimTeamName } from '../../core/scrim/scrim';
+import { Matchup, TeamKey } from '../../core/models/session.model';
+import {
+  Standing,
+  TopColour,
+  computeScrimResults,
+  ordinal,
+  scrimTeamName,
+  scrimTops,
+  topFor,
+} from '../../core/scrim/scrim';
 import { SocialImage, generateScrimSocials } from '../../core/scrim/scrim-socials';
 import { ScrimSocialsPanelComponent } from './scrim-socials-panel.component';
 
@@ -13,7 +21,10 @@ import { ScrimSocialsPanelComponent } from './scrim-socials-panel.component';
     @if (results(); as r) {
       <main class="results">
         <section class="hero">
-          <span class="kicker">Full time · 6 periods</span>
+          <span class="kicker"
+            >Full time · {{ r.bouts.length }} {{ r.unit
+            }}{{ r.bouts.length === 1 ? '' : 's' }}</span
+          >
           <h1>Scrim results</h1>
         </section>
 
@@ -45,7 +56,9 @@ import { ScrimSocialsPanelComponent } from './scrim-socials-panel.component';
                 <th title="Points scored">For</th>
                 <th title="Points conceded">Agst</th>
                 <th title="Points difference">+/-</th>
-                <th title="Periods won-lost-tied">W-L-T</th>
+                <th [title]="r.unit === 'jam' ? 'Jams won-lost-tied' : 'Periods won-lost-tied'">
+                  W-L-T
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -82,13 +95,17 @@ import { ScrimSocialsPanelComponent } from './scrim-socials-panel.component';
                   }}</span>
                 </div>
                 <div class="h2h-periods">
-                  @for (n of h.periods; track n) {
-                    @let p = r.periods[n - 1];
-                    <span
-                      >P{{ n }}: {{ p.scores[p.teams.indexOf(h.teams[0])] }}–{{
-                        p.scores[p.teams.indexOf(h.teams[1])]
-                      }}</span
-                    >
+                  @if (r.unit === 'jam') {
+                    <span>{{ h.bouts.length }} jams</span>
+                  } @else {
+                    @for (n of h.bouts; track n) {
+                      @let p = r.bouts[n - 1];
+                      <span
+                        >P{{ n }}: {{ p.scores[p.teams.indexOf(h.teams[0])] }}–{{
+                          p.scores[p.teams.indexOf(h.teams[1])]
+                        }}</span
+                      >
+                    }
                   }
                 </div>
               </div>
@@ -98,21 +115,21 @@ import { ScrimSocialsPanelComponent } from './scrim-socials-panel.component';
 
         <section class="card">
           <div class="section-head">
-            <span class="kicker">Period by period</span>
-            <h2>Every period</h2>
+            <span class="kicker">{{ r.unit === 'jam' ? 'Jam by jam' : 'Period by period' }}</span>
+            <h2>Every {{ r.unit }}</h2>
           </div>
           <ol class="period-list">
-            @for (p of r.periods; track p.n) {
+            @for (p of r.bouts; track p.n) {
               <li>
-                <span class="pn">P{{ p.n }}</span>
+                <span class="pn">{{ r.unit === 'jam' ? 'J' : 'P' }}{{ p.n }}</span>
                 <span class="pt" [class.lead]="p.winner === p.teams[0]">
-                  <span class="dot" [class.dot-black]="p.white !== p.teams[0]"></span
+                  <span class="dot" [style.background]="topOf(p, p.teams[0]).hex"></span
                   >{{ name(p.teams[0]) }}
                 </span>
                 <span class="ps">{{ p.scores[0] }} – {{ p.scores[1] }}</span>
                 <span class="pt right" [class.lead]="p.winner === p.teams[1]">
                   {{ name(p.teams[1])
-                  }}<span class="dot" [class.dot-black]="p.white !== p.teams[1]"></span>
+                  }}<span class="dot" [style.background]="topOf(p, p.teams[1]).hex"></span>
                 </span>
               </li>
             }
@@ -413,10 +430,6 @@ import { ScrimSocialsPanelComponent } from './scrim-socials-panel.component';
       background: #fafafa;
     }
 
-    .dot-black {
-      background: #212121;
-    }
-
     .actions {
       display: flex;
       flex-wrap: wrap;
@@ -441,6 +454,12 @@ export class ScrimResultsComponent implements OnDestroy {
   });
 
   lastPeriod = computed(() => this.sessionService.currentSession()?.scrim?.periods.length ?? 0);
+
+  private tops = computed(() => scrimTops(this.sessionService.currentSession()?.scrim));
+
+  topOf(m: Matchup, team: TeamKey): TopColour {
+    return topFor(this.tops(), m, team);
+  }
 
   name(team: TeamKey): string {
     const s = this.sessionService.currentSession();
