@@ -30,7 +30,7 @@ import { PENALTY_STAND_MS, formatClock, penaltyLeft } from '../../core/scrim/jam
         }
       </div>
       @if (!crew.hasJamTimer()) {
-        @if (box().length) {
+        @if (total()) {
           @if (crew.penaltiesPaused()) {
             <button
               type="button"
@@ -138,10 +138,20 @@ export class PenaltyBoxComponent {
   box = computed(() => {
     const s = this.session();
     const now = this.crew.now();
-    return Object.entries(s?.penalties ?? {})
-      .map(([id, p]) => ({ id, ...p, left: penaltyLeft(p, s?.clock, now) }))
-      .sort((a, b) => a.left - b.left);
+    const playing = this.playing();
+    const watching = this.watching();
+    return (
+      Object.entries(s?.penalties ?? {})
+        // With one tracker per team, each sees only their own team's skaters. A team that has
+        // since come off track stays listed so nobody is left in the box unseen.
+        .filter(([, p]) => !playing.includes(p.team) || watching.includes(p.team))
+        .map(([id, p]) => ({ id, ...p, left: penaltyLeft(p, s?.clock, now) }))
+        .sort((a, b) => a.left - b.left)
+    );
   });
+
+  /** Everyone in the box, both teams: pausing is for the whole box. */
+  total = computed(() => Object.keys(this.session()?.penalties ?? {}).length);
 
   inBox = computed(() => new Set(this.box().map((p) => p.team + p.player)));
 

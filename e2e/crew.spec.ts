@@ -109,39 +109,65 @@ test('crew: volunteers approved, jam timer runs the clock, penalties pause betwe
   await expect(penalty).toHaveCount(0);
 });
 
-test('penalty box without a jam timer: the tracker pauses and resumes penalty clocks', async ({
+test('penalty box without a jam timer: one tracker per team, one pause for the whole box', async ({
   browser,
 }) => {
+  test.setTimeout(90_000);
   const host = await (await browser.newContext()).newPage();
   await signInAnonymously(host, 'Host');
   await host.getByRole('button', { name: /Start a scrim/ }).click();
   await host.waitForURL('**/lobby');
   const roomCode = (await host.locator('.room-code').textContent())!.trim();
-  await host.getByRole('button', { name: 'Edit Team 2', exact: true }).click();
   const sheet = host.getByRole('dialog');
-  await sheet.getByLabel('Add players to Team 2').fill('9 Nova Rush');
-  await sheet.getByRole('button', { name: 'Add 1 player' }).click();
-  await sheet.getByRole('button', { name: 'Done' }).click();
+  for (const [team, player] of [
+    ['Team 1', '12 Jane Smith'],
+    ['Team 2', '9 Nova Rush'],
+  ]) {
+    await host.getByRole('button', { name: `Edit ${team}`, exact: true }).click();
+    await sheet.getByLabel(`Add players to ${team}`).fill(player);
+    await sheet.getByRole('button', { name: 'Add 1 player' }).click();
+    await sheet.getByRole('button', { name: 'Done' }).click();
+  }
   await host.getByRole('button', { name: 'Start scrim' }).click();
   await host.waitForURL(/\/session\/[^/]+$/);
 
-  const pens = await joinAndVolunteer(browser, roomCode, 'Pat Pen', 'Penalty tracker');
-  await host.getByRole('button', { name: 'Volunteers (1)' }).click();
+  const pat = await joinAndVolunteer(browser, roomCode, 'Pat Pen', 'Penalty tracker');
+  const sam = await joinAndVolunteer(browser, roomCode, 'Sam Sin', 'Penalty tracker');
+  await host.getByRole('button', { name: 'Volunteers (2)' }).click();
   await host.getByRole('button', { name: 'Approve Pat Pen' }).click();
+  await host.getByRole('button', { name: 'Approve Sam Sin' }).click();
 
-  await pens.getByRole('button', { name: /Penalty box/ }).click();
-  await expect(pens.getByRole('button', { name: /pause penalty clocks/ })).toHaveCount(0);
-  await pens.getByRole('button', { name: '#9 Nova Rush', exact: true }).click();
-  const penalty = pens.getByTestId('penalty');
-  await expect(penalty).toContainText('Nova Rush');
+  // Pat watches Team 2, Sam watches Team 1
+  await pat.getByRole('button', { name: /Penalty box/ }).click();
+  await pat.getByRole('button', { name: 'Team 1', exact: true }).click();
+  await sam.getByRole('button', { name: /Penalty box/ }).click();
+  await sam.getByRole('button', { name: 'Team 2', exact: true }).click();
+  await expect(pat.getByRole('button', { name: /Jane Smith/ })).toHaveCount(0);
+  await expect(sam.getByRole('button', { name: /Nova Rush/ })).toHaveCount(0);
+  await expect(pat.getByRole('button', { name: /pause penalty clocks/ })).toHaveCount(0);
 
-  await pens.getByRole('button', { name: /pause penalty clocks/ }).click();
-  await expect(penalty).toContainText('Paused');
-  const frozen = await penalty.locator('.left').textContent();
-  await pens.waitForTimeout(2_000);
-  await expect(penalty.locator('.left')).toHaveText(frozen!);
+  await pat.getByRole('button', { name: '#9 Nova Rush', exact: true }).click();
+  const nova = pat.getByTestId('penalty');
+  await expect(nova).toContainText('Nova Rush');
+  // Sam doesn't see Team 2's skater, but can pause the whole box
+  await expect(sam.getByTestId('penalty')).toHaveCount(0);
 
-  await pens.getByRole('button', { name: /resume penalty clocks/ }).click();
-  await expect(penalty).not.toContainText('Paused');
-  await expect(penalty.locator('.left')).not.toHaveText(frozen!, { timeout: 3_000 });
+  await sam.getByRole('button', { name: /pause penalty clocks/ }).click();
+  await expect(nova).toContainText('Paused');
+  await expect(pat.getByRole('button', { name: /resume penalty clocks/ })).toBeVisible();
+  const frozen = await nova.locator('.left').textContent();
+  await pat.waitForTimeout(2_000);
+  await expect(nova.locator('.left')).toHaveText(frozen!);
+
+  // A penalty started between jams waits with the rest
+  await sam.getByRole('button', { name: '#12 Jane Smith', exact: true }).click();
+  const jane = sam.getByTestId('penalty');
+  await expect(jane).toContainText('Paused');
+  await expect(pat.getByTestId('penalty')).toHaveCount(1);
+
+  // Either tracker restarts the whole box
+  await pat.getByRole('button', { name: /resume penalty clocks/ }).click();
+  await expect(nova).not.toContainText('Paused');
+  await expect(jane).not.toContainText('Paused');
+  await expect(nova.locator('.left')).not.toHaveText(frozen!, { timeout: 3_000 });
 });
