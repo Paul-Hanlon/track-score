@@ -12,13 +12,7 @@ import { BrandHeaderComponent } from '../../shared/components/brand-header.compo
 
 @Component({
   selector: 'app-home',
-  imports: [
-    FormsModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatIconModule,
-    BrandHeaderComponent,
-  ],
+  imports: [FormsModule, MatFormFieldModule, MatInputModule, MatIconModule, BrandHeaderComponent],
   template: `
     <app-brand-header>
       <span class="user-name">{{ authService.displayName() }}</span>
@@ -93,8 +87,8 @@ import { BrandHeaderComponent } from '../../shared/components/brand-header.compo
             <span class="option-text">
               <span class="option-title">Set up an Intrascrim</span>
               <span class="option-desc">
-                3 teams round-robin, by period or jam. The off team keeps score. One QR code
-                gets everyone in.
+                3 teams round-robin, by period or jam. The off team crews. One QR code gets everyone
+                in.
               </span>
             </span>
           </button>
@@ -139,7 +133,9 @@ import { BrandHeaderComponent } from '../../shared/components/brand-header.compo
       color: var(--color-text);
       box-shadow: var(--shadow-hard);
       cursor: pointer;
-      transition: transform 0.08s ease, box-shadow 0.08s ease;
+      transition:
+        transform 0.08s ease,
+        box-shadow 0.08s ease;
 
       &:hover {
         transform: translate(1px, 1px);
@@ -306,7 +302,9 @@ import { BrandHeaderComponent } from '../../shared/components/brand-header.compo
       box-shadow: var(--shadow-hard);
       cursor: pointer;
       text-align: left;
-      transition: transform 0.08s ease, box-shadow 0.08s ease;
+      transition:
+        transform 0.08s ease,
+        box-shadow 0.08s ease;
 
       &:hover {
         transform: translate(1px, 1px);

@@ -58,6 +58,7 @@ test('crew: volunteers approved, jam timer runs the clock, penalties pause betwe
   await host.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
 
   await expect(timer.getByTestId('jam-timer-pad')).toBeVisible();
+  await expect(timer.getByTestId('score-bar-team')).toHaveCount(2);
   // The jam timer gets the one-thumb pad in place of the small clock
   await expect(timer.getByTestId('jam-clock')).toHaveCount(0);
   await expect(timer.getByTestId('clock-label')).toHaveText('Waiting for jam 1');
@@ -72,7 +73,7 @@ test('crew: volunteers approved, jam timer runs the clock, penalties pause betwe
   // The tracker's scoreboard is the penalty box page, scores on top
   await expect(pens.getByTestId('penalty-page')).toBeVisible();
   await expect(pens.getByRole('button', { name: /Penalty box/ })).toHaveCount(0);
-  await expect(pens.locator('.team-score')).toHaveCount(2);
+  await expect(pens.getByTestId('score-bar-team')).toHaveCount(2);
   await pens.getByRole('button', { name: '#12 Jane Smith', exact: true }).click();
   const penalty = pens.getByTestId('penalty');
   await expect(penalty).toContainText('Jane Smith');

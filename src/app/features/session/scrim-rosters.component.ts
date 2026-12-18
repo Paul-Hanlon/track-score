@@ -111,7 +111,7 @@ import { sessionTeams, teamBlockColours, teamLabel } from '../../core/scrim/scri
                               {{ name(g.opponent!) }}
                             </span>
                           } @else {
-                            <span class="what"><mat-icon>edit_note</mat-icon> Off · scoring</span>
+                            <span class="what"><mat-icon>edit_note</mat-icon> Off · crewing</span>
                           }
                         </li>
                       }
@@ -140,7 +140,7 @@ import { sessionTeams, teamBlockColours, teamLabel } from '../../core/scrim/scri
                               {{ name(g.opponent!) }}
                             </span>
                           } @else {
-                            <span class="what"><mat-icon>edit_note</mat-icon> Off · scoring</span>
+                            <span class="what"><mat-icon>edit_note</mat-icon> Off · crewing</span>
                           }
                         </li>
                       }

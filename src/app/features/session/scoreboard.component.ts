@@ -12,12 +12,7 @@ import { JamClockComponent } from './jam-clock.component';
 import { CrewBarComponent } from './crew-bar.component';
 import { JamTimerPadComponent } from './jam-timer-pad.component';
 import { PenaltyBoxComponent } from './penalty-box.component';
-
-const COLOR_MAP: Record<string, { bg: string; text: string }> = {
-  blue: { bg: '#1565c0', text: '#ffffff' },
-  black: { bg: '#212121', text: '#ffffff' },
-  white: { bg: '#fafafa', text: '#212121' },
-};
+import { ScoreBarComponent, TEAM_COLOURS } from './score-bar.component';
 
 @Component({
   selector: 'app-scoreboard',
@@ -33,6 +28,7 @@ const COLOR_MAP: Record<string, { bg: string; text: string }> = {
     CrewBarComponent,
     JamTimerPadComponent,
     PenaltyBoxComponent,
+    ScoreBarComponent,
   ],
   template: `
     <app-brand-header [tagline]="sessionService.isScrim() ? 'intrascrim' : 'scrim'">
@@ -63,62 +59,62 @@ const COLOR_MAP: Record<string, { bg: string; text: string }> = {
       } @else {
         <app-game-period-bar />
         <app-jam-clock />
-        <div
-          class="scoreboard"
-          [class.three-team]="!!s.teams.team3"
-          [class.compact]="crew.amJamTimer() || crew.amPenaltyTracker()"
-        >
-          @if (s.teams.team3 && roomCode()) {
-            <div class="room-code-pill">{{ roomCode() }}</div>
-          }
-
-          <div
-            class="team-panel"
-            [style.background-color]="getColor(s.teams.team1.color).bg"
-            [style.color]="getColor(s.teams.team1.color).text"
-          >
-            <div class="team-name">{{ s.teams.team1.name || 'Team 1' }}</div>
-            <div class="team-score">{{ s.teams.team1.score }}</div>
-            @if (sessionService.myTeams().includes('team1')) {
-              <app-score-controls team="team1" />
+        @if (crew.amJamTimer() || crew.amPenaltyTracker()) {
+          <app-score-bar />
+        } @else {
+          <div class="scoreboard" [class.three-team]="!!s.teams.team3">
+            @if (s.teams.team3 && roomCode()) {
+              <div class="room-code-pill">{{ roomCode() }}</div>
             }
-          </div>
 
-          @if (!s.teams.team3) {
-            <div class="divider">
-              <span class="vs">VS</span>
-              @if (roomCode()) {
-                <div class="room-code-display">{{ roomCode() }}</div>
-              }
-            </div>
-          }
-
-          <div
-            class="team-panel"
-            [style.background-color]="getColor(s.teams.team2.color).bg"
-            [style.color]="getColor(s.teams.team2.color).text"
-          >
-            <div class="team-name">{{ s.teams.team2.name || 'Team 2' }}</div>
-            <div class="team-score">{{ s.teams.team2.score }}</div>
-            @if (sessionService.myTeams().includes('team2')) {
-              <app-score-controls team="team2" />
-            }
-          </div>
-
-          @if (s.teams.team3; as team3) {
             <div
               class="team-panel"
-              [style.background-color]="getColor(team3.color).bg"
-              [style.color]="getColor(team3.color).text"
+              [style.background-color]="getColor(s.teams.team1.color).bg"
+              [style.color]="getColor(s.teams.team1.color).text"
             >
-              <div class="team-name">{{ team3.name || 'Team 3' }}</div>
-              <div class="team-score">{{ team3.score }}</div>
-              @if (sessionService.myTeams().includes('team3')) {
-                <app-score-controls team="team3" />
+              <div class="team-name">{{ s.teams.team1.name || 'Team 1' }}</div>
+              <div class="team-score">{{ s.teams.team1.score }}</div>
+              @if (sessionService.myTeams().includes('team1')) {
+                <app-score-controls team="team1" />
               }
             </div>
-          }
-        </div>
+
+            @if (!s.teams.team3) {
+              <div class="divider">
+                <span class="vs">VS</span>
+                @if (roomCode()) {
+                  <div class="room-code-display">{{ roomCode() }}</div>
+                }
+              </div>
+            }
+
+            <div
+              class="team-panel"
+              [style.background-color]="getColor(s.teams.team2.color).bg"
+              [style.color]="getColor(s.teams.team2.color).text"
+            >
+              <div class="team-name">{{ s.teams.team2.name || 'Team 2' }}</div>
+              <div class="team-score">{{ s.teams.team2.score }}</div>
+              @if (sessionService.myTeams().includes('team2')) {
+                <app-score-controls team="team2" />
+              }
+            </div>
+
+            @if (s.teams.team3; as team3) {
+              <div
+                class="team-panel"
+                [style.background-color]="getColor(team3.color).bg"
+                [style.color]="getColor(team3.color).text"
+              >
+                <div class="team-name">{{ team3.name || 'Team 3' }}</div>
+                <div class="team-score">{{ team3.score }}</div>
+                @if (sessionService.myTeams().includes('team3')) {
+                  <app-score-controls team="team3" />
+                }
+              </div>
+            }
+          </div>
+        }
         <app-game-controls />
       }
       @if (s.scrim?.phase !== 'finished') {
@@ -247,37 +243,6 @@ const COLOR_MAP: Record<string, { bg: string; text: string }> = {
       letter-spacing: -0.04em;
     }
 
-    /* The jam timer's eyes are on the clock: scores shrink to one line. */
-    .scoreboard.compact {
-      flex: 0 0 auto;
-      flex-direction: row !important;
-
-      .team-panel {
-        flex-direction: row;
-        gap: var(--space-sm);
-        padding: 6px var(--space-md);
-      }
-
-      .team-panel + .team-panel {
-        border-top: none;
-        border-left: var(--stroke) solid var(--color-border-strong);
-      }
-
-      .team-name {
-        font-size: 0.75rem;
-        letter-spacing: 0.08em;
-      }
-
-      .team-score {
-        font-size: 1.75rem;
-      }
-
-      .divider,
-      .room-code-pill {
-        display: none;
-      }
-    }
-
     .divider {
       display: flex;
       flex-direction: column;
@@ -346,7 +311,7 @@ export class ScoreboardComponent implements OnInit, OnDestroy {
   }
 
   getColor(color: string): { bg: string; text: string } {
-    return COLOR_MAP[color] ?? COLOR_MAP['white'];
+    return TEAM_COLOURS[color] ?? TEAM_COLOURS['white'];
   }
 
   goToRosters(): void {

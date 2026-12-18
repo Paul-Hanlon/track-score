@@ -90,13 +90,13 @@ export function teamLabel(session: Session, team: TeamKey): string {
   return session.teams[team]?.name || `Team ${SCRIM_TEAMS.indexOf(team) + 1}`;
 }
 
-/** "6 periods · off team keeps score", or the jam version; for a scrim, its two teams. */
+/** "6 periods · off team crews", or the jam version; for a scrim, its two teams. */
 export function posterTitle(session: Session): string {
   const scrim = session.scrim;
   if (!scrim) return 'Two teams · one scoreboard';
   const n = scrim.periods.length;
   const periods = `${n} period${n === 1 ? '' : 's'}`;
-  if (scrimFormat(scrim) === 'periods') return `${periods} · off team keeps score`;
+  if (scrimFormat(scrim) === 'periods') return `${periods} · off team crews`;
   const k = jamsPerTurn(scrim);
   return `${periods} · teams rotate every ${k === 1 ? 'jam' : `${k} jams`}`;
 }

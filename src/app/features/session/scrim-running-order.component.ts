@@ -39,7 +39,7 @@ import {
           <h2>
             {{ count }} {{ count === 1 ? 'period' : 'periods' }} ·
             @if (!jams()) {
-              off team keeps score
+              off team crews
             } @else if (perTurn() === 1) {
               teams rotate every jam
             } @else {

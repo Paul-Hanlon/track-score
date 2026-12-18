@@ -24,12 +24,12 @@ import { ScrimResultsComponent } from './scrim-results.component';
 import { ScrimJamBarComponent } from './scrim-jam-bar.component';
 import { JamStepComponent } from './jam-step.component';
 import { JamClockComponent } from './jam-clock.component';
+import { ScoreBarComponent } from './score-bar.component';
 import { CrewService } from '../../core/services/crew.service';
 
 @Component({
   selector: 'app-scrim-board',
-  styleUrl: './scrim-board-compact.scss',
-  host: { '[class.compact]': 'compact()' },
+  host: { '[class.official]': 'official()' },
   imports: [
     MatIconModule,
     ScoreControlsComponent,
@@ -37,6 +37,7 @@ import { CrewService } from '../../core/services/crew.service';
     ScrimJamBarComponent,
     JamStepComponent,
     JamClockComponent,
+    ScoreBarComponent,
   ],
   template: `
     @if (session(); as s) {
@@ -65,7 +66,7 @@ import { CrewService } from '../../core/services/crew.service';
                 <mat-icon>edit_note</mat-icon>
                 <span>
                   <b data-testid="scrim-jam">Jam {{ isJams() ? jam : periodJam }}</b> ·
-                  {{ name(offTeam(m)) }} scoring</span
+                  {{ name(offTeam(m)) }} crewing</span
                 >
               </span>
             </div>
@@ -74,70 +75,74 @@ import { CrewService } from '../../core/services/crew.service';
 
           <app-jam-clock />
 
-          @if (myTeam(); as team) {
-            @if (sessionService.amScrimScoring()) {
-              <div class="duty duty-on" data-testid="scrim-duty">
-                <mat-icon>sports</mat-icon>
-                @if (isJams()) {
-                  You're scoring jam {{ jam }}
-                } @else {
-                  You're scoring period {{ n }}
-                  @if (endTime(period); as end) {
-                    · until {{ end }}
+          @if (official()) {
+            <app-score-bar />
+          } @else {
+            @if (myTeam(); as team) {
+              @if (sessionService.amScrimScoring()) {
+                <div class="duty duty-on" data-testid="scrim-duty">
+                  <mat-icon>sports</mat-icon>
+                  @if (isJams()) {
+                    You're crewing jam {{ jam }}
+                  } @else {
+                    You're crewing period {{ n }}
+                    @if (endTime(period); as end) {
+                      · until {{ end }}
+                    }
                   }
-                }
-              </div>
-            } @else {
-              <div class="duty" data-testid="scrim-duty">
-                <mat-icon>schedule</mat-icon>
-                @if (isJams()) {
-                  {{ name(team) }} playing · you score jam {{ nextJamDuty(jam, team, perTurn()) }}
-                } @else if (nextDuty(); as next) {
-                  {{ name(team) }} playing · you score period {{ next }}
-                  @if (scrim.periods[next - 1].start; as start) {
-                    at {{ start }}
+                </div>
+              } @else {
+                <div class="duty" data-testid="scrim-duty">
+                  <mat-icon>schedule</mat-icon>
+                  @if (isJams()) {
+                    {{ name(team) }} playing · you crew jam {{ nextJamDuty(jam, team, perTurn()) }}
+                  } @else if (nextDuty(); as next) {
+                    {{ name(team) }} playing · you crew period {{ next }}
+                    @if (scrim.periods[next - 1].start; as start) {
+                      at {{ start }}
+                    }
+                  } @else {
+                    {{ name(team) }} playing · crewing duty done
                   }
-                } @else {
-                  {{ name(team) }} playing · scoring duty done
-                }
-              </div>
-            }
-          }
-
-          <div class="scrim-board">
-            @for (team of m.teams; track team; let first = $first) {
-              @let top = topOf(m, team);
-              <div class="team-panel" [style.background]="top.hex" [style.color]="top.ink">
-                <span class="jersey-tag">{{ top.name }}</span>
-                <div class="team-name">{{ name(team) }}</div>
-                <div class="team-score">{{ score(key, team) }}</div>
-                @if (isJams()) {
-                  <div class="matchup-total" data-testid="matchup-total">
-                    {{ matchupTotal(team, m.teams[first ? 1 : 0]) }} in all
-                  </div>
-                }
-                @if (sessionService.amScrimScoring()) {
-                  <app-score-controls [team]="team" [scoreKey]="key" />
-                }
-              </div>
-              @if (first) {
-                <div class="divider"><span class="vs">VS</span></div>
+                </div>
               }
             }
-          </div>
 
-          @if (
-            (sessionService.amScrimScoring() && !sessionService.hasJamTimer()) ||
-            sessionService.isHost()
-          ) {
-            @if (isJams()) {
-              <app-scrim-jam-bar />
-            } @else {
-              <app-jam-step
-                [jam]="periodJam"
-                [sub]="'Period ' + n + ' · ' + name(offTeam(m)) + ' scoring'"
-                (step)="sessionService.changePeriodJam($event)"
-              />
+            <div class="scrim-board">
+              @for (team of m.teams; track team; let first = $first) {
+                @let top = topOf(m, team);
+                <div class="team-panel" [style.background]="top.hex" [style.color]="top.ink">
+                  <span class="jersey-tag">{{ top.name }}</span>
+                  <div class="team-name">{{ name(team) }}</div>
+                  <div class="team-score">{{ score(key, team) }}</div>
+                  @if (isJams()) {
+                    <div class="matchup-total" data-testid="matchup-total">
+                      {{ matchupTotal(team, m.teams[first ? 1 : 0]) }} in all
+                    </div>
+                  }
+                  @if (sessionService.amScrimScoring()) {
+                    <app-score-controls [team]="team" [scoreKey]="key" />
+                  }
+                </div>
+                @if (first) {
+                  <div class="divider"><span class="vs">VS</span></div>
+                }
+              }
+            </div>
+
+            @if (
+              (sessionService.amScrimScoring() && !sessionService.hasJamTimer()) ||
+              sessionService.isHost()
+            ) {
+              @if (isJams()) {
+                <app-scrim-jam-bar />
+              } @else {
+                <app-jam-step
+                  [jam]="periodJam"
+                  [sub]="'Period ' + n + ' · ' + name(offTeam(m)) + ' crewing'"
+                  (step)="sessionService.changePeriodJam($event)"
+                />
+              }
             }
           }
 
@@ -190,6 +195,10 @@ import { CrewService } from '../../core/services/crew.service';
       display: flex;
       flex-direction: column;
       overflow: hidden;
+    }
+
+    :host(.official) {
+      flex: 0 0 auto;
     }
 
     .period-bar {
@@ -431,8 +440,8 @@ import { CrewService } from '../../core/services/crew.service';
 export class ScrimBoardComponent {
   sessionService = inject(SessionService);
   private crew = inject(CrewService);
-  /** Penalty trackers get their page below, so the scores shrink to one line. */
-  compact = computed(() => this.crew.amPenaltyTracker());
+  /** Jam timer and penalty trackers get their own page below: one line of all three scores. */
+  official = computed(() => this.crew.amJamTimer() || this.crew.amPenaltyTracker());
   session = this.sessionService.currentSession;
   myTeam = this.sessionService.myScrimTeam;
 
