@@ -84,28 +84,28 @@ import { BrandHeaderComponent } from '../../shared/components/brand-header.compo
       <article class="action-card">
         <div class="action-header">
           <span class="action-kicker">Host</span>
-          <h2>Create session</h2>
-          <p>Start a new scoring session and invite your crew.</p>
+          <h2>Host a room</h2>
+          <p>Pick what you're running, then share the code with your crew.</p>
         </div>
-        <button type="button" class="pill pill-primary" (click)="createSession()">
-          <mat-icon>add_circle</mat-icon>
-          Create
-        </button>
-      </article>
-
-      <article class="action-card">
-        <div class="action-header">
-          <span class="action-kicker">Scrim</span>
-          <h2>3-team scrim</h2>
-          <p>
-            Three teams round-robin, by period or jam by jam. The team that's off keeps score from
-            their own phones. Share one QR code and everyone's in.
-          </p>
+        <div class="host-options">
+          <button type="button" class="host-option host-scrim" (click)="createScrim()">
+            <mat-icon>sports</mat-icon>
+            <span class="option-text">
+              <span class="option-title">Set up scrim</span>
+              <span class="option-desc">
+                3 teams round-robin, by period or jam. The off team keeps score. One QR code
+                gets everyone in.
+              </span>
+            </span>
+          </button>
+          <button type="button" class="host-option host-game" (click)="createSession()">
+            <mat-icon>scoreboard</mat-icon>
+            <span class="option-text">
+              <span class="option-title">Start a game</span>
+              <span class="option-desc">One bout, one scoreboard. 2 teams, add a 3rd if you need.</span>
+            </span>
+          </button>
         </div>
-        <button type="button" class="pill pill-ink" (click)="createScrim()">
-          <mat-icon>sports</mat-icon>
-          Set up scrim
-        </button>
       </article>
     </main>
   `,
@@ -204,6 +204,64 @@ import { BrandHeaderComponent } from '../../shared/components/brand-header.compo
       letter-spacing: 0.2em;
       text-transform: uppercase;
       color: var(--color-primary);
+    }
+
+    .host-options {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+    }
+
+    .host-option {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--space-sm);
+      padding: var(--space-md);
+      text-align: left;
+      font: inherit;
+      border: var(--stroke) solid var(--color-border-strong);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-hard);
+      cursor: pointer;
+
+      mat-icon {
+        flex: none;
+      }
+    }
+
+    .host-scrim {
+      background: var(--color-text);
+      color: #fff;
+
+      mat-icon,
+      .option-title {
+        color: var(--color-accent);
+      }
+    }
+
+    .host-game {
+      background: var(--color-primary);
+      color: #fff;
+    }
+
+    .option-text {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .option-title {
+      font-family: var(--font-display);
+      font-weight: 700;
+      font-size: 1rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .option-desc {
+      font-size: 0.8125rem;
+      line-height: 1.35;
+      opacity: 0.9;
     }
 
     .full-width {

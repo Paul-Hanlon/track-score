@@ -14,7 +14,7 @@ test.describe('Session Flow', () => {
     await signInAnonymously(hostPage, 'Host User');
 
     // Create a session
-    await hostPage.getByRole('button', { name: 'Create' }).click();
+    await hostPage.getByRole('button', { name: /Start a game/ }).click();
     await hostPage.waitForURL('**/lobby');
 
     // Grab the room code
@@ -101,7 +101,7 @@ test.describe('Session Flow', () => {
     const hostContext = await browser.newContext();
     const hostPage = await hostContext.newPage();
     await signInAnonymously(hostPage, 'Host');
-    await hostPage.getByRole('button', { name: 'Create' }).click();
+    await hostPage.getByRole('button', { name: /Start a game/ }).click();
     await hostPage.waitForURL('**/lobby');
     const roomCode = (await hostPage.locator('.room-code').textContent())!.trim();
 
@@ -130,7 +130,7 @@ test.describe('Session Flow', () => {
     const hostContext = await browser.newContext();
     const hostPage = await hostContext.newPage();
     await signInAnonymously(hostPage, 'Host');
-    await hostPage.getByRole('button', { name: 'Create' }).click();
+    await hostPage.getByRole('button', { name: /Start a game/ }).click();
     await hostPage.waitForURL('**/lobby');
     const roomCode = (await hostPage.locator('.room-code').textContent())!.trim();
 
@@ -190,7 +190,7 @@ test.describe('Session Flow', () => {
     const hostContext = await browser.newContext();
     const hostPage = await hostContext.newPage();
     await signInAnonymously(hostPage, 'Host');
-    await hostPage.getByRole('button', { name: 'Create' }).click();
+    await hostPage.getByRole('button', { name: /Start a game/ }).click();
     await hostPage.waitForURL('**/lobby');
     const roomCode = (await hostPage.locator('.room-code').textContent())!.trim();
 
@@ -236,7 +236,7 @@ test.describe('Session Flow', () => {
     const hostContext = await browser.newContext();
     const hostPage = await hostContext.newPage();
     await signInAnonymously(hostPage, 'Host');
-    await hostPage.getByRole('button', { name: 'Create' }).click();
+    await hostPage.getByRole('button', { name: /Start a game/ }).click();
     await hostPage.waitForURL('**/lobby');
     const roomCode = (await hostPage.locator('.room-code').textContent())!.trim();
 
@@ -269,7 +269,7 @@ test.describe('Session Flow', () => {
     const hostContext = await browser.newContext();
     const hostPage = await hostContext.newPage();
     await signInAnonymously(hostPage, 'Host');
-    await hostPage.getByRole('button', { name: 'Create' }).click();
+    await hostPage.getByRole('button', { name: /Start a game/ }).click();
     await hostPage.waitForURL('**/lobby');
     const roomCode = (await hostPage.locator('.room-code').textContent())!.trim();
 
