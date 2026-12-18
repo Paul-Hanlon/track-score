@@ -69,7 +69,10 @@ test('crew: volunteers approved, jam timer runs the clock, penalties pause betwe
   await timer.getByRole('button', { name: 'Start jam 1' }).click();
   await expect(host.getByTestId('clock-label')).toHaveText('Jam 1');
   await expect(host.getByTestId('game-jam')).toHaveText('Jam 1');
-  await pens.getByRole('button', { name: /Penalty box/ }).click();
+  // The tracker's scoreboard is the penalty box page, scores on top
+  await expect(pens.getByTestId('penalty-page')).toBeVisible();
+  await expect(pens.getByRole('button', { name: /Penalty box/ })).toHaveCount(0);
+  await expect(pens.locator('.team-score')).toHaveCount(2);
   await pens.getByRole('button', { name: '#12 Jane Smith', exact: true }).click();
   const penalty = pens.getByTestId('penalty');
   await expect(penalty).toContainText('Jane Smith');
@@ -140,9 +143,7 @@ test('penalty box without a jam timer: one tracker per team, one pause for the w
   await host.getByRole('button', { name: 'Approve Sam Sin' }).click();
 
   // Pat watches Team 2, Sam watches Team 1
-  await pat.getByRole('button', { name: /Penalty box/ }).click();
   await pat.getByRole('button', { name: 'Team 1', exact: true }).click();
-  await sam.getByRole('button', { name: /Penalty box/ }).click();
   await sam.getByRole('button', { name: 'Team 2', exact: true }).click();
   await expect(pat.getByRole('button', { name: /Jane Smith/ })).toHaveCount(0);
   await expect(sam.getByRole('button', { name: /Nova Rush/ })).toHaveCount(0);

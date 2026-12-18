@@ -28,6 +28,8 @@ import { CrewService } from '../../core/services/crew.service';
 
 @Component({
   selector: 'app-scrim-board',
+  styleUrl: './scrim-board-compact.scss',
+  host: { '[class.compact]': 'compact()' },
   imports: [
     MatIconModule,
     ScoreControlsComponent,
@@ -429,6 +431,8 @@ import { CrewService } from '../../core/services/crew.service';
 export class ScrimBoardComponent {
   sessionService = inject(SessionService);
   private crew = inject(CrewService);
+  /** Penalty trackers get their page below, so the scores shrink to one line. */
+  compact = computed(() => this.crew.amPenaltyTracker());
   session = this.sessionService.currentSession;
   myTeam = this.sessionService.myScrimTeam;
 

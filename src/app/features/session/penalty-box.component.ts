@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { CrewService } from '../../core/services/crew.service';
 import { SessionService } from '../../core/services/session.service';
@@ -14,6 +14,7 @@ import { PENALTY_STAND_MS, formatClock, penaltyLeft } from '../../core/scrim/jam
   selector: 'app-penalty-box',
   imports: [MatIconModule],
   styleUrl: './penalty-box.component.scss',
+  host: { '[class.page]': 'page()' },
   template: `
     @if (session(); as s) {
       <div class="watch" role="group" aria-label="Teams I track">
@@ -114,6 +115,8 @@ import { PENALTY_STAND_MS, formatClock, penaltyLeft } from '../../core/scrim/jam
 })
 export class PenaltyBoxComponent {
   crew = inject(CrewService);
+  /** The tracker's own page under the scores, rather than a sheet. */
+  page = input(false);
   private sessions = inject(SessionService);
   session = this.sessions.currentSession;
   stand = PENALTY_STAND_MS;

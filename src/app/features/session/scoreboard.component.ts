@@ -11,6 +11,7 @@ import { GameControlsComponent, GamePeriodBarComponent } from './game-clock.comp
 import { JamClockComponent } from './jam-clock.component';
 import { CrewBarComponent } from './crew-bar.component';
 import { JamTimerPadComponent } from './jam-timer-pad.component';
+import { PenaltyBoxComponent } from './penalty-box.component';
 
 const COLOR_MAP: Record<string, { bg: string; text: string }> = {
   blue: { bg: '#1565c0', text: '#ffffff' },
@@ -31,6 +32,7 @@ const COLOR_MAP: Record<string, { bg: string; text: string }> = {
     JamClockComponent,
     CrewBarComponent,
     JamTimerPadComponent,
+    PenaltyBoxComponent,
   ],
   template: `
     <app-brand-header [tagline]="sessionService.isScrim() ? 'intrascrim' : 'scrim'">
@@ -64,7 +66,7 @@ const COLOR_MAP: Record<string, { bg: string; text: string }> = {
         <div
           class="scoreboard"
           [class.three-team]="!!s.teams.team3"
-          [class.compact]="crew.amJamTimer()"
+          [class.compact]="crew.amJamTimer() || crew.amPenaltyTracker()"
         >
           @if (s.teams.team3 && roomCode()) {
             <div class="room-code-pill">{{ roomCode() }}</div>
@@ -120,11 +122,14 @@ const COLOR_MAP: Record<string, { bg: string; text: string }> = {
         <app-game-controls />
       }
       @if (s.scrim?.phase !== 'finished') {
-        @if (!crew.amJamTimer() || sessionService.isHost() || crew.amPenaltyTracker()) {
+        @if ((!crew.amJamTimer() && !crew.amPenaltyTracker()) || sessionService.isHost()) {
           <app-crew-bar />
         }
         <!-- Last, so it sits under the jam timer's thumb -->
         <app-jam-timer-pad />
+        @if (crew.amPenaltyTracker() && !crew.amJamTimer()) {
+          <app-penalty-box [page]="true" data-testid="penalty-page" />
+        }
       }
     } @else {
       <app-session-status />

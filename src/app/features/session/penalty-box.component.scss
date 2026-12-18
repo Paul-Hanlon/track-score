@@ -122,3 +122,14 @@ h3 {
   width: 100%;
   margin-bottom: var(--space-sm);
 }
+
+/* The penalty tracker's page: fills the screen under the scores and scrolls on its own. */
+:host(.page) {
+  display: block;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-md) var(--space-md) calc(var(--space-lg) + env(safe-area-inset-bottom));
+  border-top: var(--stroke) solid var(--color-border-strong);
+  background: var(--color-bg);
+}

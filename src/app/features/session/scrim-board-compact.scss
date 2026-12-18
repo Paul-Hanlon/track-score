@@ -1,0 +1,36 @@
+/* For penalty trackers: their page sits below, so the matchup shrinks
+   to one line of scores and the scorer's notes go. */
+:host(.compact) {
+  flex: 0 0 auto;
+
+  .scrim-board {
+    flex: 0 0 auto;
+    flex-direction: row;
+  }
+
+  .team-panel {
+    flex-direction: row;
+    gap: var(--space-sm);
+    padding: 6px var(--space-md);
+  }
+
+  .team-panel + .team-panel {
+    border-left: var(--stroke) solid var(--color-border-strong);
+  }
+
+  .team-name {
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+  }
+
+  .team-score {
+    font-size: 1.75rem;
+  }
+
+  .jersey-tag,
+  .matchup-total,
+  .divider,
+  .duty {
+    display: none;
+  }
+}
