@@ -6,13 +6,10 @@ const PROJECT_ID = 'track-score-app';
 
 /** Clear all data from Auth and Firestore emulators */
 export async function clearEmulators(): Promise<void> {
-  await fetch(
-    `${AUTH_EMULATOR}/emulator/v1/projects/${PROJECT_ID}/accounts`,
-    { method: 'DELETE' }
-  );
+  await fetch(`${AUTH_EMULATOR}/emulator/v1/projects/${PROJECT_ID}/accounts`, { method: 'DELETE' });
   await fetch(
     `${FIRESTORE_EMULATOR}/emulator/v1/projects/${PROJECT_ID}/databases/(default)/documents`,
-    { method: 'DELETE' }
+    { method: 'DELETE' },
   );
 }
 

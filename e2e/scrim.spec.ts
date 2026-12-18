@@ -66,7 +66,7 @@ test.describe('Scrim', () => {
     const hostCtx = await browser.newContext();
     const host = await hostCtx.newPage();
     await signInAnonymously(host, 'Coach');
-    await host.getByRole('button', { name: 'Set up scrim' }).click();
+    await host.getByRole('button', { name: /Set up an Intrascrim/ }).click();
     await host.waitForURL('**/lobby');
     const roomCode = (await host.locator('.room-code').textContent())!.trim();
 
@@ -75,7 +75,7 @@ test.describe('Scrim', () => {
     await expect(host.getByTestId('poster-order').locator('li')).toHaveCount(6);
     await expect(host.getByTestId('poster-order').locator('li').first()).toContainText('11:40');
     await expect(host.getByTestId('join-qr')).toBeVisible({ timeout: 15_000 });
-    await expect(host.getByRole('button', { name: 'Start scrim' })).toBeVisible();
+    await expect(host.getByRole('button', { name: 'Start Intrascrim' })).toBeVisible();
 
     await openSheet(host, 'Edit running order');
     await expect(host.getByTestId('scrim-schedule').locator('li')).toHaveCount(6);
@@ -206,9 +206,9 @@ test.describe('Scrim', () => {
 
     // --- Finish: totals, head-to-head, podium ---
     // A: 3+2+1+2 = 8 | B: 1+2+1+3 = 7 | C: 4+5+0+2 = 11
-    await host.getByRole('button', { name: /Finish scrim/ }).click();
+    await host.getByRole('button', { name: /Finish Intrascrim/ }).click();
     for (const page of [host, scorerA, scorerB, scorerC]) {
-      await expect(page.getByRole('heading', { name: 'Scrim results' })).toBeVisible({
+      await expect(page.getByRole('heading', { name: 'Intrascrim results' })).toBeVisible({
         timeout: 5000,
       });
       await expect(page.locator('app-score-controls')).toHaveCount(0);
@@ -247,7 +247,7 @@ test.describe('Scrim', () => {
     await expect(images.nth(3)).toContainText('Podium');
     await expect(host.getByRole('link', { name: 'Download Podium' })).toHaveAttribute(
       'download',
-      'scrim-podium.png',
+      'intrascrim-podium.png',
     );
     const sizes = await images
       .locator('img')
@@ -285,7 +285,7 @@ test.describe('Scrim', () => {
     const hostCtx = await browser.newContext();
     const host = await hostCtx.newPage();
     await signInAnonymously(host, 'Coach');
-    await host.getByRole('button', { name: 'Set up scrim' }).click();
+    await host.getByRole('button', { name: /Set up an Intrascrim/ }).click();
     await host.waitForURL('**/lobby');
     const roomCode = (await host.locator('.room-code').textContent())!.trim();
 
@@ -310,7 +310,7 @@ test.describe('Scrim', () => {
     const hostCtx = await browser.newContext();
     const host = await hostCtx.newPage();
     await signInAnonymously(host, 'Coach');
-    await host.getByRole('button', { name: 'Set up scrim' }).click();
+    await host.getByRole('button', { name: /Set up an Intrascrim/ }).click();
     await host.waitForURL('**/lobby');
     const roomCode = (await host.locator('.room-code').textContent())!.trim();
 
@@ -403,7 +403,7 @@ test.describe('Scrim', () => {
     const hostCtx = await browser.newContext();
     const host = await hostCtx.newPage();
     await signInAnonymously(host, 'Coach');
-    await host.getByRole('button', { name: 'Set up scrim' }).click();
+    await host.getByRole('button', { name: /Set up an Intrascrim/ }).click();
     await host.waitForURL('**/lobby');
     const roomCode = (await host.locator('.room-code').textContent())!.trim();
 
@@ -510,8 +510,8 @@ test.describe('Scrim', () => {
 
     // Results add every jam up by matchup
     await host.getByRole('button', { name: /Next: period 3/ }).click();
-    await host.getByRole('button', { name: /Finish scrim/ }).click();
-    await expect(cat.getByRole('heading', { name: 'Scrim results' })).toBeVisible();
+    await host.getByRole('button', { name: /Finish Intrascrim/ }).click();
+    await expect(cat.getByRole('heading', { name: 'Intrascrim results' })).toBeVisible();
     await expect(cat.getByText('Full time · 4 jams')).toBeVisible();
     await expect(cat.getByRole('heading', { name: 'Every jam' })).toBeVisible();
     // A: 2+1 = 3 (1 against) | B: 1 | C: 3 (0 against) → A and C tie on 3, C ahead on difference
@@ -531,7 +531,7 @@ test.describe('Scrim', () => {
     const hostCtx = await browser.newContext();
     const host = await hostCtx.newPage();
     await signInAnonymously(host, 'Coach');
-    await host.getByRole('button', { name: 'Set up scrim' }).click();
+    await host.getByRole('button', { name: /Set up an Intrascrim/ }).click();
     await host.waitForURL('**/lobby');
     const roomCode = (await host.locator('.room-code').textContent())!.trim();
 

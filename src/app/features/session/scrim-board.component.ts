@@ -150,7 +150,7 @@ import { ScrimJamBarComponent } from './scrim-jam-bar.component';
               } @else {
                 <button type="button" class="pill pill-accent grow" (click)="finish()">
                   <mat-icon>emoji_events</mat-icon>
-                  Finish scrim &amp; show results
+                  Finish Intrascrim &amp; show results
                 </button>
               }
             </div>

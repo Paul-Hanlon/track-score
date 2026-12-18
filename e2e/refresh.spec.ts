@@ -10,7 +10,7 @@ test.describe('Refreshing the page', () => {
     const hostCtx = await browser.newContext();
     const host = await hostCtx.newPage();
     await signInAnonymously(host, 'Coach');
-    await host.getByRole('button', { name: 'Set up scrim' }).click();
+    await host.getByRole('button', { name: /Set up an Intrascrim/ }).click();
     await host.waitForURL('**/lobby');
     const lobbyUrl = host.url();
     const roomCode = (await host.locator('.room-code').textContent())!.trim();

@@ -44,7 +44,7 @@ import { BrandHeaderComponent } from '../../shared/components/brand-header.compo
     @if (session(); as s) {
       @if (s.scrim; as scrim) {
         <div class="intro">
-          <span class="kicker">Scrim · 3 teams · {{ scrim.periods.length }} periods</span>
+          <span class="kicker">Intrascrim · 3 teams · {{ scrim.periods.length }} periods</span>
           <p>Swipe to see each team's skaters and when they're on.</p>
         </div>
 

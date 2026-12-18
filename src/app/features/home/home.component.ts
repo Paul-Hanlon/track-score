@@ -91,7 +91,7 @@ import { BrandHeaderComponent } from '../../shared/components/brand-header.compo
           <button type="button" class="host-option host-scrim" (click)="createScrim()">
             <mat-icon>sports</mat-icon>
             <span class="option-text">
-              <span class="option-title">Set up scrim</span>
+              <span class="option-title">Set up an Intrascrim</span>
               <span class="option-desc">
                 3 teams round-robin, by period or jam. The off team keeps score. One QR code
                 gets everyone in.
@@ -101,8 +101,10 @@ import { BrandHeaderComponent } from '../../shared/components/brand-header.compo
           <button type="button" class="host-option host-game" (click)="createSession()">
             <mat-icon>scoreboard</mat-icon>
             <span class="option-text">
-              <span class="option-title">Start a game</span>
-              <span class="option-desc">One bout, one scoreboard. 2 teams, add a 3rd if you need.</span>
+              <span class="option-title">Start a scrim</span>
+              <span class="option-desc">
+                Two teams, one scoreboard. Name the teams, pick colours, share one QR code.
+              </span>
             </span>
           </button>
         </div>

@@ -4,11 +4,9 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
 import { MatListModule } from '@angular/material/list';
 import { MatMenuModule } from '@angular/material/menu';
-import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { SessionService } from '../../core/services/session.service';
 import { AuthService } from '../../core/services/auth.service';
-import { AnalyticsService } from '../../core/services/analytics.service';
-import { TeamConfigComponent } from './team-config.component';
+import { GamePosterComponent } from './game-poster.component';
 import { ScrimPosterComponent } from './scrim-poster.component';
 import { TeamKey } from '../../core/models/session.model';
 import { SCRIM_TEAMS, keeperTeamOf, scrimHasScores, scrimTeamName } from '../../core/scrim/scrim';
@@ -21,13 +19,12 @@ import { BrandHeaderComponent } from '../../shared/components/brand-header.compo
     MatIconModule,
     MatListModule,
     MatMenuModule,
-    MatSnackBarModule,
-    TeamConfigComponent,
+    GamePosterComponent,
     BrandHeaderComponent,
     ScrimPosterComponent,
   ],
   template: `
-    <app-brand-header [tagline]="session()?.scrim ? 'scrim lobby' : 'session lobby'">
+    <app-brand-header [tagline]="session()?.scrim ? 'intrascrim lobby' : 'scrim lobby'">
       <button type="button" class="icon-btn" (click)="closeSession()" aria-label="End session">
         <mat-icon>close</mat-icon>
       </button>
@@ -35,72 +32,10 @@ import { BrandHeaderComponent } from '../../shared/components/brand-header.compo
 
     @if (session(); as s) {
       <main class="lobby-container">
-        @if (!s.scrim) {
-        <section class="room-code-hero">
-          <span class="kicker-light">Room code</span>
-          <div class="room-code">{{ s.roomCode }}</div>
-          <div class="room-code-actions">
-            <button type="button" class="pill pill-accent" (click)="copyRoomCode(s.roomCode)">
-              <mat-icon>content_copy</mat-icon> Copy code
-            </button>
-            <button type="button" class="pill pill-ghost-on-ink" (click)="shareLink(s.roomCode)">
-              <mat-icon>share</mat-icon> Share link
-            </button>
-          </div>
-        </section>
-        }
-
         @if (s.scrim) {
           <app-scrim-poster />
         } @else {
-          <div class="teams-row">
-            <article class="team-card">
-              <div class="team-card-head">
-                <span class="kicker">Team 1</span>
-                @if (!s.teams.team1.name && !team1Config.showNameField()) {
-                  <button type="button" class="icon-btn icon-btn-sm" (click)="team1Config.showNameField.set(true)" aria-label="Name team 1">
-                    <mat-icon>edit</mat-icon>
-                  </button>
-                }
-              </div>
-              <app-team-config #team1Config teamKey="team1" [team]="s.teams.team1" />
-            </article>
-
-            <article class="team-card">
-              <div class="team-card-head">
-                <span class="kicker">Team 2</span>
-                @if (!s.teams.team2.name && !team2Config.showNameField()) {
-                  <button type="button" class="icon-btn icon-btn-sm" (click)="team2Config.showNameField.set(true)" aria-label="Name team 2">
-                    <mat-icon>edit</mat-icon>
-                  </button>
-                }
-              </div>
-              <app-team-config #team2Config teamKey="team2" [team]="s.teams.team2" />
-            </article>
-
-            @if (s.teams.team3; as team3) {
-              <article class="team-card">
-                <div class="team-card-head">
-                  <span class="kicker">Team 3</span>
-                  @if (!team3.name && !team3Config.showNameField()) {
-                    <button type="button" class="icon-btn icon-btn-sm" (click)="team3Config.showNameField.set(true)" aria-label="Name team 3">
-                      <mat-icon>edit</mat-icon>
-                    </button>
-                  }
-                </div>
-                <app-team-config #team3Config teamKey="team3" [team]="team3" />
-              </article>
-            }
-          </div>
-        }
-
-        @if (!s.scrim && !s.teams.team3 && sessionService.isHost()) {
-          <div class="add-team-row">
-            <button type="button" class="pill" (click)="addTeam3()">
-              <mat-icon>group_add</mat-icon>
-              Add Team 3
-            </button>
-          </div>
+          <app-game-poster />
         }
 
         <section class="participants-card">
@@ -185,9 +120,9 @@ import { BrandHeaderComponent } from '../../shared/components/brand-header.compo
 
         <div class="actions">
           <button type="button" class="pill pill-primary" (click)="goToScoreboard()">
-            @if (s.scrim && !scrimStarted()) {
+            @if (!started()) {
               <mat-icon>sports</mat-icon>
-              Start scrim
+              {{ s.scrim ? 'Start Intrascrim' : 'Start scrim' }}
             } @else {
               <mat-icon>scoreboard</mat-icon>
               Go to Scoreboard
@@ -242,77 +177,6 @@ import { BrandHeaderComponent } from '../../shared/components/brand-header.compo
       display: flex;
       flex-direction: column;
       gap: var(--space-lg);
-    }
-
-    .room-code-hero {
-      background: var(--color-text);
-      color: var(--color-surface);
-      border: var(--stroke) solid var(--color-border-strong);
-      border-radius: var(--radius-card);
-      box-shadow: var(--shadow-hard);
-      padding: var(--space-lg) var(--space-xl);
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-sm);
-    }
-
-    .kicker-light {
-      font-family: var(--font-mono);
-      font-size: 0.6875rem;
-      letter-spacing: 0.2em;
-      text-transform: uppercase;
-      color: var(--color-accent);
-    }
-
-    .room-code {
-      font-family: var(--font-mono);
-      font-size: clamp(2.5rem, 8vw, 3.5rem);
-      font-weight: 700;
-      letter-spacing: 0.25em;
-      line-height: 1;
-      margin: var(--space-xs) 0 var(--space-md);
-    }
-
-    .room-code-actions {
-      display: flex;
-      gap: var(--space-sm);
-      flex-wrap: wrap;
-    }
-
-    .pill-ghost-on-ink {
-      background: transparent;
-      color: var(--color-surface);
-      border-color: rgba(255, 255, 255, 0.4);
-      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.5);
-    }
-
-    .teams-row {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-      gap: var(--space-lg);
-    }
-
-    .team-card {
-      background: var(--color-surface);
-      border: var(--stroke) solid var(--color-border-strong);
-      border-radius: var(--radius-card);
-      box-shadow: var(--shadow-hard);
-      padding: var(--space-lg);
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-md);
-    }
-
-    .team-card-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--space-sm);
-    }
-
-    .add-team-row {
-      display: flex;
-      justify-content: center;
     }
 
     .participants-card {
@@ -403,10 +267,8 @@ import { BrandHeaderComponent } from '../../shared/components/brand-header.compo
 export class SessionLobbyComponent implements OnInit, OnDestroy {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
-  private snackBar = inject(MatSnackBar);
   sessionService = inject(SessionService);
   private authService = inject(AuthService);
-  private analyticsService = inject(AnalyticsService);
 
   session = this.sessionService.currentSession;
 
@@ -418,8 +280,11 @@ export class SessionLobbyComponent implements OnInit, OnDestroy {
 
   scrimTeams = SCRIM_TEAMS;
 
-  scrimStarted = computed(() => {
-    const scrim = this.session()?.scrim;
+  /** Play has begun: any points scored, or an Intrascrim moved past its first period or jam. */
+  started = computed(() => {
+    const s = this.session();
+    if (s && !s.scrim) return [s.teams.team1, s.teams.team2, s.teams.team3].some((t) => (t?.score ?? 0) > 0);
+    const scrim = s?.scrim;
     return (
       !!scrim &&
       (scrimHasScores(scrim) ||
@@ -447,23 +312,6 @@ export class SessionLobbyComponent implements OnInit, OnDestroy {
     this.sessionService.stopListening();
   }
 
-  copyRoomCode(code: string): void {
-    navigator.clipboard.writeText(code);
-    this.snackBar.open('Room code copied!', 'OK', { duration: 2000 });
-    this.analyticsService.trackCopyCode(code);
-  }
-
-  async shareLink(roomCode: string): Promise<void> {
-    const url = `${window.location.origin}/home?code=${roomCode}`;
-    if (navigator.share) {
-      await navigator.share({ title: 'Join my Track Score session', url });
-    } else {
-      await navigator.clipboard.writeText(url);
-      this.snackBar.open('Link copied to clipboard!', 'OK', { duration: 2000 });
-    }
-    this.analyticsService.trackShareLink(roomCode);
-  }
-
   promote(uid: string, team: TeamKey): void {
     this.sessionService.promoteToScoreKeeper(uid, team);
   }
@@ -489,10 +337,6 @@ export class SessionLobbyComponent implements OnInit, OnDestroy {
     const scrim = this.session()?.scrim;
     const team = scrim ? keeperTeamOf(scrim, uid) : null;
     return team ? this.teamName(team) : '';
-  }
-
-  addTeam3(): void {
-    this.sessionService.addTeam3();
   }
 
   goToScoreboard(): void {

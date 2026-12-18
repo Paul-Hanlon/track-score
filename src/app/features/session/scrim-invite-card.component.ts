@@ -5,7 +5,7 @@ import { SessionService } from '../../core/services/session.service';
 import { AnalyticsService } from '../../core/services/analytics.service';
 import { drawInvitePoster, inviteUrl, qrDataUrl } from '../../core/scrim/scrim-invite';
 
-/** The join panel on the scrim poster: a QR code to scan, the room code, and an invite to share. */
+/** The join panel on the lobby poster (Intrascrim or scrim): a QR code to scan, the room code, and an invite to share. */
 @Component({
   selector: 'app-scrim-invite-card',
   imports: [MatIconModule, MatSnackBarModule],
@@ -155,13 +155,16 @@ export class ScrimInviteCardComponent {
   /** Shares the poster picture and the join link; falls back to downloading it and copying the link. */
   async shareInvite(): Promise<void> {
     const s = this.session();
-    if (!s?.scrim || this.busy()) return;
+    if (!s || this.busy()) return;
     this.busy.set(true);
     try {
       const url = this.url();
       const blob = await drawInvitePoster(s, await qrDataUrl(url, 480));
-      const file = new File([blob], `scrim-invite-${s.roomCode}.png`, { type: 'image/png' });
-      const text = `Join our scrim on Track Score: code ${s.roomCode}`;
+      const kind = s.scrim ? 'Intrascrim' : 'scrim';
+      const file = new File([blob], `${kind.toLowerCase()}-invite-${s.roomCode}.png`, {
+        type: 'image/png',
+      });
+      const text = `Join our ${kind} on Track Score: code ${s.roomCode}`;
       if (navigator.canShare?.({ files: [file] })) {
         await navigator.share({ files: [file], text, url }).catch(() => undefined);
       } else {

@@ -50,11 +50,11 @@ export async function generateScrimSocials(session: Session): Promise<SocialImag
     .sort((a, b) => SCRIM_LETTERS[a.team].localeCompare(SCRIM_LETTERS[b.team]))) {
     const canvas = newCanvas();
     drawTeamCard(canvas.getContext('2d')!, session, results, s.team, date);
-    images.push(await toImage(canvas, s.team, name(s.team), `scrim-${slug(name(s.team))}.png`));
+    images.push(await toImage(canvas, s.team, name(s.team), `intrascrim-${slug(name(s.team))}.png`));
   }
   const canvas = newCanvas();
   drawPodiumCard(canvas.getContext('2d')!, session, results, date);
-  images.push(await toImage(canvas, 'podium', 'Podium', 'scrim-podium.png'));
+  images.push(await toImage(canvas, 'podium', 'Podium', 'intrascrim-podium.png'));
   return images;
 }
 
@@ -78,7 +78,7 @@ export function drawTeamCard(
   ctx.fillStyle = C.lime;
   ctx.font = `700 30px ${MONO}`;
   ctx.textBaseline = 'alphabetic';
-  ctx.fillText(`SCRIM RESULTS · ${date.toUpperCase()}`, M, 120);
+  ctx.fillText(`INTRASCRIM RESULTS · ${date.toUpperCase()}`, M, 120);
   ctx.fillStyle = C.white;
   fitLines(ctx, name(team), M, 250, SOCIAL_W - M * 2 - 240, 140, 56, 'middle');
 
@@ -239,7 +239,7 @@ export function drawPodiumCard(
   ctx.fillRect(0, 0, SOCIAL_W, 300);
   ctx.fillStyle = C.lime;
   ctx.font = `700 30px ${MONO}`;
-  ctx.fillText(`SCRIM · ${date.toUpperCase()}`, M, 120);
+  ctx.fillText(`INTRASCRIM · ${date.toUpperCase()}`, M, 120);
   ctx.fillStyle = C.white;
   ctx.font = `700 120px ${DISPLAY}`;
   ctx.fillText('Results', M, 240);

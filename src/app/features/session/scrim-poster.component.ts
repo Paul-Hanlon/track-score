@@ -40,7 +40,7 @@ type Sheet = 'order' | 'tops' | TeamKey | null;
     @if (session(); as s) {
       <section class="poster" data-testid="scrim-poster">
         <header class="poster-head">
-          <span class="kicker">3-team scrim</span>
+          <span class="kicker">Intrascrim · 3 teams</span>
           <h2>{{ title() }}</h2>
         </header>
 
@@ -183,7 +183,7 @@ export class ScrimPosterComponent {
   });
   blockColours = computed(() => {
     const s = this.session();
-    return SCRIM_TEAMS.map((_, i) => (s ? teamBlockColours(s, i) : { hex: '', ink: '' }));
+    return SCRIM_TEAMS.map((t) => (s ? teamBlockColours(s, t) : { hex: '', ink: '' }));
   });
   topList = computed(() => this.tops().colours.slice(0, this.tops().count).map(topColour));
   topsNote = computed(() => {

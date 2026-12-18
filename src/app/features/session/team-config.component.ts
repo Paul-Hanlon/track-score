@@ -13,7 +13,7 @@ import { Team, TeamKey, TeamColor } from '../../core/models/session.model';
   imports: [FormsModule, MatFormFieldModule, MatInputModule, MatButtonModule, MatButtonToggleModule, MatIconModule],
   template: `
     <div class="team-config">
-      @if (showNameField() || team().name) {
+      @if (alwaysShowName() || showNameField() || team().name) {
         <mat-form-field appearance="outline" class="full-width">
           <mat-label>Team Name</mat-label>
           <input
@@ -81,6 +81,8 @@ export class TeamConfigComponent {
   team = input.required<Team>();
   /** Scrims hide this: jerseys come from the period schedule. */
   showColor = input(true);
+  /** Show the name field even before the team has a name (the lobby's edit sheet). */
+  alwaysShowName = input(false);
   showNameField = signal(false);
 
   onNameChange(event: Event): void {

@@ -14,7 +14,7 @@ test.describe('Session Flow', () => {
     await signInAnonymously(hostPage, 'Host User');
 
     // Create a session
-    await hostPage.getByRole('button', { name: /Start a game/ }).click();
+    await hostPage.getByRole('button', { name: /Start a scrim/ }).click();
     await hostPage.waitForURL('**/lobby');
 
     // Grab the room code
@@ -51,7 +51,10 @@ test.describe('Session Flow', () => {
     await viewerRow.locator('button[mat-icon-button]').click();
 
     // Click "Score Keeper - Team 1"
-    await hostPage.getByRole('menuitem', { name: /Score Keeper/ }).first().click();
+    await hostPage
+      .getByRole('menuitem', { name: /Score Keeper/ })
+      .first()
+      .click();
 
     // --- Viewer: now should see score controls ---
     // Wait for the controls to appear (real-time update from Firestore)
@@ -101,7 +104,7 @@ test.describe('Session Flow', () => {
     const hostContext = await browser.newContext();
     const hostPage = await hostContext.newPage();
     await signInAnonymously(hostPage, 'Host');
-    await hostPage.getByRole('button', { name: /Start a game/ }).click();
+    await hostPage.getByRole('button', { name: /Start a scrim/ }).click();
     await hostPage.waitForURL('**/lobby');
     const roomCode = (await hostPage.locator('.room-code').textContent())!.trim();
 
@@ -130,7 +133,7 @@ test.describe('Session Flow', () => {
     const hostContext = await browser.newContext();
     const hostPage = await hostContext.newPage();
     await signInAnonymously(hostPage, 'Host');
-    await hostPage.getByRole('button', { name: /Start a game/ }).click();
+    await hostPage.getByRole('button', { name: /Start a scrim/ }).click();
     await hostPage.waitForURL('**/lobby');
     const roomCode = (await hostPage.locator('.room-code').textContent())!.trim();
 
@@ -149,10 +152,16 @@ test.describe('Session Flow', () => {
     const keeperRow = hostPage.locator('mat-list-item', { hasText: 'Solo Keeper' });
     await expect(keeperRow).toBeVisible();
     await keeperRow.locator('button[mat-icon-button]').click();
-    await hostPage.getByRole('menuitem', { name: /Score Keeper/ }).first().click();
+    await hostPage
+      .getByRole('menuitem', { name: /Score Keeper/ })
+      .first()
+      .click();
 
     await keeperRow.locator('button[mat-icon-button]').click();
-    await hostPage.getByRole('menuitem', { name: /Score Keeper/ }).nth(1).click();
+    await hostPage
+      .getByRole('menuitem', { name: /Score Keeper/ })
+      .nth(1)
+      .click();
 
     // Keeper should see TWO sets of score controls (one per team)
     await expect(keeperPage.locator('app-score-controls')).toHaveCount(2, { timeout: 5000 });
@@ -190,7 +199,7 @@ test.describe('Session Flow', () => {
     const hostContext = await browser.newContext();
     const hostPage = await hostContext.newPage();
     await signInAnonymously(hostPage, 'Host');
-    await hostPage.getByRole('button', { name: /Start a game/ }).click();
+    await hostPage.getByRole('button', { name: /Start a scrim/ }).click();
     await hostPage.waitForURL('**/lobby');
     const roomCode = (await hostPage.locator('.room-code').textContent())!.trim();
 
@@ -206,7 +215,10 @@ test.describe('Session Flow', () => {
     const keeperRow = hostPage.locator('mat-list-item', { hasText: 'Keeper' });
     await expect(keeperRow).toBeVisible();
     await keeperRow.locator('button[mat-icon-button]').click();
-    await hostPage.getByRole('menuitem', { name: /Score Keeper/ }).first().click();
+    await hostPage
+      .getByRole('menuitem', { name: /Score Keeper/ })
+      .first()
+      .click();
 
     await expect(keeperPage.locator('app-score-controls')).toBeVisible({ timeout: 5000 });
 
@@ -236,7 +248,7 @@ test.describe('Session Flow', () => {
     const hostContext = await browser.newContext();
     const hostPage = await hostContext.newPage();
     await signInAnonymously(hostPage, 'Host');
-    await hostPage.getByRole('button', { name: /Start a game/ }).click();
+    await hostPage.getByRole('button', { name: /Start a scrim/ }).click();
     await hostPage.waitForURL('**/lobby');
     const roomCode = (await hostPage.locator('.room-code').textContent())!.trim();
 
@@ -264,21 +276,33 @@ test.describe('Session Flow', () => {
     await guestContext.close();
   });
 
-  test('host can add team 3 and assign a keeper who scores on all three teams', async ({ browser }) => {
+  test('scrim lobby: two-team poster, edit a team in its sheet, one keeper scores both', async ({
+    browser,
+  }) => {
     // Host creates session
     const hostContext = await browser.newContext();
     const hostPage = await hostContext.newPage();
     await signInAnonymously(hostPage, 'Host');
-    await hostPage.getByRole('button', { name: /Start a game/ }).click();
+    await hostPage.getByRole('button', { name: /Start a scrim/ }).click();
     await hostPage.waitForURL('**/lobby');
     const roomCode = (await hostPage.locator('.room-code').textContent())!.trim();
 
-    // Only two team cards by default
-    await expect(hostPage.locator('.team-card')).toHaveCount(2);
+    // Same poster lobby as the Intrascrim: two team blocks, a QR code, and no third team
+    await expect(hostPage.getByTestId('poster-team')).toHaveCount(2);
+    await expect(hostPage.getByTestId('join-qr')).toBeVisible({ timeout: 15_000 });
+    await expect(hostPage.getByRole('button', { name: /Add Team 3/ })).toHaveCount(0);
+    await expect(hostPage.getByRole('button', { name: 'Start scrim' })).toBeVisible();
 
-    // Host adds team 3
-    await hostPage.getByRole('button', { name: /Add Team 3/ }).click();
-    await expect(hostPage.locator('.team-card')).toHaveCount(3);
+    // Tap a team to name it and change its colour
+    await hostPage.getByRole('button', { name: 'Edit Team 1', exact: true }).click();
+    const sheet = hostPage.getByRole('dialog');
+    await sheet.getByLabel('Team Name').fill('Rollers');
+    await sheet.getByLabel('Team Name').blur();
+    await sheet.getByText('White').click();
+    await expect(sheet).toHaveAccessibleName('Rollers');
+    await sheet.getByRole('button', { name: 'Done' }).click();
+    await expect(hostPage.getByTestId('poster-team').first()).toContainText('Rollers');
+    await expect(hostPage.getByTestId('poster-team').first()).toContainText('White');
 
     // Keeper joins
     const keeperContext = await browser.newContext();
@@ -287,29 +311,25 @@ test.describe('Session Flow', () => {
     await keeperPage.getByLabel('Room Code').fill(roomCode);
     await keeperPage.getByRole('button', { name: 'Join' }).click();
     await keeperPage.waitForURL('**/session/**');
+    await expect(keeperPage.locator('.team-panel')).toHaveCount(2);
 
-    // Scoreboard shows 3 team panels
-    await expect(keeperPage.locator('.team-panel')).toHaveCount(3);
-    await expect(keeperPage.locator('.room-code-pill')).toHaveText(roomCode);
-
-    // Host promotes keeper to All teams
+    // Host makes them keeper for both teams; the poster shows it
     const keeperRow = hostPage.locator('mat-list-item', { hasText: 'All Teams Keeper' });
     await expect(keeperRow).toBeVisible();
     await keeperRow.locator('button[mat-icon-button]').click();
     await hostPage.getByRole('menuitem', { name: /Score Keeper - All teams/ }).click();
+    await expect(hostPage.getByTestId('poster-team').nth(1)).toContainText(
+      'Scorer: All Teams Keeper',
+    );
+    await expect(keeperPage.locator('app-score-controls')).toHaveCount(2, { timeout: 5000 });
 
-    // Keeper now sees 3 sets of controls
-    await expect(keeperPage.locator('app-score-controls')).toHaveCount(3, { timeout: 5000 });
+    const team2Controls = keeperPage.locator('.team-panel').nth(1).locator('app-score-controls');
+    await team2Controls.locator('button', { hasText: 'add' }).click();
+    await team2Controls.locator('button', { hasText: 'add' }).click();
+    await expect(keeperPage.locator('.team-panel').nth(1).locator('.team-score')).toHaveText('2');
 
-    // Increment team 3 score
-    const team3Controls = keeperPage.locator('.team-panel').nth(2).locator('app-score-controls');
-    await team3Controls.locator('button', { hasText: 'add' }).click();
-    await team3Controls.locator('button', { hasText: 'add' }).click();
-    await expect(keeperPage.locator('.team-panel').nth(2).locator('.team-score')).toHaveText('2');
-
-    // Decrement once
-    await team3Controls.locator('button', { hasText: 'remove' }).click();
-    await expect(keeperPage.locator('.team-panel').nth(2).locator('.team-score')).toHaveText('1');
+    // Once points are on the board the lobby button goes back to the scoreboard
+    await expect(hostPage.getByRole('button', { name: 'Go to Scoreboard' })).toBeVisible();
 
     await hostContext.close();
     await keeperContext.close();

@@ -25,7 +25,7 @@ import { ScrimSocialsPanelComponent } from './scrim-socials-panel.component';
             >Full time · {{ r.bouts.length }} {{ r.unit
             }}{{ r.bouts.length === 1 ? '' : 's' }}</span
           >
-          <h1>Scrim results</h1>
+          <h1>Intrascrim results</h1>
         </section>
 
         <section class="podium" aria-label="Podium">

@@ -18,7 +18,7 @@ const COLOR_MAP: Record<string, { bg: string; text: string }> = {
   imports: [
     SessionStatusComponent,MatIconModule, ScoreControlsComponent, BrandHeaderComponent, ScrimBoardComponent],
   template: `
-    <app-brand-header [tagline]="sessionService.isScrim() ? 'scrim' : 'live scoreboard'">
+    <app-brand-header [tagline]="sessionService.isScrim() ? 'intrascrim' : 'scrim'">
       @if (sessionService.isScrim()) {
         <button type="button" class="icon-btn" (click)="goToRosters()" aria-label="Team rosters">
           <mat-icon>groups</mat-icon>
