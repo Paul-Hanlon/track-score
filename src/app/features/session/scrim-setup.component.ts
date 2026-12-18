@@ -6,6 +6,7 @@ import {
   SCRIM_LETTERS,
   SCRIM_TEAMS,
   nextOffJam,
+  jamsPerTurn,
   scoringPeriodsFor,
   scrimFormat,
   scrimTeamName,
@@ -54,7 +55,12 @@ import { ScrimTopsComponent } from './scrim-tops.component';
               <div class="scorers">
                 <span class="scorers-label">
                   @if (isJams()) {
-                    Scorers · every 3rd jam, starting jam {{ firstOffJam(t) }}
+                    @if (perTurn() === 1) {
+                      Scorers · every 3rd jam, starting jam {{ firstOffJam(t) }}
+                    } @else {
+                      Scorers · {{ perTurn() }} jams in a row every {{ 3 * perTurn() }}, starting
+                      jam {{ firstOffJam(t) }}
+                    }
                   } @else {
                     Scorers · periods {{ scoringPeriods(t).join(', ') }}
                   }
@@ -207,8 +213,10 @@ export class ScrimSetupComponent {
     return !!scrim && scrimFormat(scrim) === 'jams';
   });
 
+  perTurn = computed(() => jamsPerTurn(this.session()?.scrim));
+
   firstOffJam(team: TeamKey): number {
-    return nextOffJam(0, team);
+    return nextOffJam(0, team, this.perTurn());
   }
 
   isHost = this.sessionService.isHost;

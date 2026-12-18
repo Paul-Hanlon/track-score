@@ -4,6 +4,9 @@ import { SessionService } from '../../core/services/session.service';
 import { Matchup, ScrimFormat, TeamKey } from '../../core/models/session.model';
 import {
   DEFAULT_SCRIM_PERIODS,
+  MAX_JAMS_PER_TURN,
+  jamsPerTurn,
+  turnLabel,
   MAX_SCRIM_PERIODS,
   MIN_SCRIM_PERIODS,
   SCRIM_SCHEDULE,
@@ -34,7 +37,13 @@ import {
           <span class="kicker">Running order</span>
           <h2>
             {{ count }} {{ count === 1 ? 'period' : 'periods' }} ·
-            {{ jams() ? 'teams rotate every jam' : 'off team keeps score' }}
+            @if (!jams()) {
+              off team keeps score
+            } @else if (perTurn() === 1) {
+              teams rotate every jam
+            } @else {
+              teams rotate every {{ perTurn() }} jams
+            }
           </h2>
         </div>
 
@@ -80,12 +89,40 @@ import {
               </button>
             </div>
           </div>
+          @if (jams()) {
+            <div class="format-row">
+              <span class="row-label">Jams in a row per pair</span>
+              <div class="stepper">
+                <button
+                  type="button"
+                  aria-label="Fewer jams in a row"
+                  [disabled]="locked() || perTurn() <= 1"
+                  (click)="setPerTurn(perTurn() - 1)"
+                >
+                  <mat-icon>remove</mat-icon>
+                </button>
+                <span class="count" data-testid="jams-per-turn">{{ perTurn() }}</span>
+                <button
+                  type="button"
+                  aria-label="More jams in a row"
+                  [disabled]="locked() || perTurn() >= maxPerTurn"
+                  (click)="setPerTurn(perTurn() + 1)"
+                >
+                  <mat-icon>add</mat-icon>
+                </button>
+              </div>
+            </div>
+          }
           <p class="hint">
             @if (locked()) {
-              Scoring has started, so the format and number of periods are locked.
-            } @else if (jams()) {
+              Scoring has started, so the running order is locked.
+            } @else if (jams() && perTurn() === 1) {
               Every jam the next pair is up: A v B, then B v C, then C v A. The team sitting out
               that jam refs and scores. It carries on across periods.
+            } @else if (jams()) {
+              Each pair plays {{ perTurn() }} jams in a row, then the next pair is up: A v B, then B
+              v C, then C v A. The team sitting out refs and scores those jams. It carries on across
+              periods.
             } @else {
               Each period is one matchup and the third team scores. Extra periods repeat the same
               order.
@@ -95,11 +132,11 @@ import {
 
         @if (jams()) {
           <div class="rotation" data-testid="jam-rotation">
-            <span class="sub">Jam rotation · repeats every 6 jams</span>
+            <span class="sub">Jam rotation · repeats every {{ 6 * perTurn() }} jams</span>
             <ol>
               @for (m of rotation; track $index; let i = $index) {
                 <li>
-                  <span class="pn">J{{ i + 1 }}</span>
+                  <span class="pn">{{ turnLabel(i + 1, perTurn()) }}</span>
                   <span class="match">
                     @for (t of m.teams; track t; let first = $first) {
                       @if (!first) {
@@ -248,6 +285,12 @@ import {
       }
     }
 
+    .row-label {
+      font-family: var(--font-display);
+      font-weight: 600;
+      font-size: 0.875rem;
+    }
+
     .hint {
       margin: 0;
       font-size: 0.8125rem;
@@ -286,6 +329,7 @@ import {
     }
 
     .rotation li {
+      grid-template-columns: 3.75rem 1fr auto;
       padding: 4px var(--space-sm);
     }
 
@@ -381,6 +425,10 @@ export class ScrimRunningOrderComponent {
     return !!scrim && scrimHasScores(scrim);
   });
 
+  perTurn = computed(() => jamsPerTurn(this.scrim()));
+  maxPerTurn = MAX_JAMS_PER_TURN;
+  turnLabel = turnLabel;
+
   min = MIN_SCRIM_PERIODS;
   max = MAX_SCRIM_PERIODS;
   rotation = SCRIM_SCHEDULE;
@@ -410,6 +458,10 @@ export class ScrimRunningOrderComponent {
     const scrim = this.scrim();
     if (!scrim) return;
     this.sessionService.setScrimFormat(scrimFormat(scrim), count);
+  }
+
+  setPerTurn(perTurn: number): void {
+    this.sessionService.setScrimJamsPerTurn(perTurn);
   }
 
   setStart(index: number, event: Event): void {

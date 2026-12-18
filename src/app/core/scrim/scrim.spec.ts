@@ -20,6 +20,8 @@ import {
   playedJams,
   scrimHasScores,
   teamJamCycle,
+  turnLabel,
+  jamsPerTurn,
   scrimTops,
   topFor,
   withColour,
@@ -346,5 +348,86 @@ describe('top colours', () => {
     const before = createScrim();
     before.tops = { count: 3, colours: ['red', 'blue', 'green'] };
     expect(createScrim('jams', 3, before).tops).toEqual(before.tops);
+  });
+});
+
+describe('jams in a row', () => {
+  const letter = { team1: 'A', team2: 'B', team3: 'C' } as const;
+  const pair = (n: number, k: number) =>
+    jamMatchup(n, k)
+      .teams.map((t) => letter[t])
+      .join('');
+
+  it('keeps each pair on for that many jams before the next pair is up', () => {
+    expect([1, 2, 3, 4, 5, 6, 7, 8].map((n) => pair(n, 2))).toEqual([
+      'AB',
+      'AB',
+      'BC',
+      'BC',
+      'CA',
+      'CA',
+      'AB',
+      'AB',
+    ]);
+    expect([1, 3, 4, 6, 7].map((n) => pair(n, 3))).toEqual(['AB', 'AB', 'BC', 'BC', 'CA']);
+    expect(jamSeed(3, 2)).toEqual({ team2: 0, team3: 0 });
+  });
+
+  it('puts the same scorers on for the whole run', () => {
+    expect(nextOffJam(0, 'team3', 2)).toBe(1);
+    expect(nextOffJam(1, 'team3', 2)).toBe(2);
+    expect(nextOffJam(2, 'team3', 2)).toBe(7);
+    expect(nextOffJam(0, 'team1', 2)).toBe(3);
+    expect(nextOffJam(0, 'team2', 3)).toBe(7);
+  });
+
+  it('labels each turn with its jams', () => {
+    expect(turnLabel(1, 1)).toBe('J1');
+    expect(turnLabel(2, 2)).toBe('J3–4');
+    expect(turnLabel(6, 10)).toBe('J51–60');
+    const scrim = createScrim('jams');
+    scrim.jamsPerTurn = 2;
+    expect(teamJamCycle(scrim, 'team1').map((g) => g.label)).toEqual([
+      'J1–2',
+      'J3–4',
+      'J5–6',
+      'J7–8',
+      'J9–10',
+      'J11–12',
+    ]);
+    expect(currentMatchup({ ...scrim, currentJam: 2 })?.teams).toEqual(['team1', 'team2']);
+    expect(currentMatchup({ ...scrim, currentJam: 3 })?.teams).toEqual(['team2', 'team3']);
+  });
+
+  it('totals jams with the right teams', () => {
+    const scrim = createScrim('jams');
+    scrim.jamsPerTurn = 2;
+    // jams 1-2 A v B, 3-4 B v C
+    scrim.scores = {
+      j1: { team1: 2, team2: 0 },
+      j2: { team1: 1, team2: 3 },
+      j3: { team2: 4, team3: 0 },
+      j4: { team2: 0, team3: 1 },
+    };
+    scrim.currentJam = 4;
+    const r = computeScrimResults(scrim);
+    expect(r.bouts.map((b) => b.teams)).toEqual([
+      ['team1', 'team2'],
+      ['team1', 'team2'],
+      ['team2', 'team3'],
+      ['team2', 'team3'],
+    ]);
+    const byTeam = Object.fromEntries(r.standings.map((s) => [s.team, s]));
+    expect(byTeam['team2']).toMatchObject({ pointsFor: 7, pointsAgainst: 4 });
+  });
+
+  it('ignores a missing or silly setting', () => {
+    const scrim = createScrim('jams');
+    expect(jamsPerTurn(scrim)).toBe(1);
+    scrim.jamsPerTurn = 0;
+    expect(jamsPerTurn(scrim)).toBe(1);
+    scrim.jamsPerTurn = 4;
+    expect(jamsPerTurn(scrim)).toBe(4);
+    expect(createScrim('jams', 3, scrim).jamsPerTurn).toBe(4);
   });
 });

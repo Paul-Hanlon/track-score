@@ -34,6 +34,8 @@ import {
   currentScoreKey,
   jamKey,
   jamSeed,
+  jamsPerTurn,
+  MAX_JAMS_PER_TURN,
   keeperTeamOf,
   offTeam,
   scrimFormat,
@@ -286,6 +288,22 @@ export class SessionService {
     });
   }
 
+  /**
+   * Jams format: how many jams in a row each pair plays. Only before any point is scored;
+   * the jam count restarts so every seeded jam matches the new rotation.
+   */
+  async setScrimJamsPerTurn(perTurn: number): Promise<void> {
+    const id = this.sessionId();
+    const scrim = this.currentSession()?.scrim;
+    if (!id || !scrim || scrimHasScores(scrim)) return;
+    const k = Math.min(MAX_JAMS_PER_TURN, Math.max(1, Math.round(perTurn)));
+    await updateDoc(doc(this.firestore, 'sessions', id), {
+      'scrim.jamsPerTurn': k,
+      'scrim.currentJam': 1,
+      'scrim.scores': { [jamKey(1)]: jamSeed(1, k) },
+    });
+  }
+
   /** Host sets how many top colours there are and which. Display only, so allowed any time. */
   async setScrimTops(tops: ScrimTops): Promise<void> {
     const id = this.sessionId();
@@ -304,7 +322,9 @@ export class SessionService {
     const next = (scrim.currentJam ?? 1) + delta;
     if (next < 1) return;
     const updates: Record<string, unknown> = { 'scrim.currentJam': next };
-    if (!scrim.scores[jamKey(next)]) updates[`scrim.scores.${jamKey(next)}`] = jamSeed(next);
+    if (!scrim.scores[jamKey(next)]) {
+      updates[`scrim.scores.${jamKey(next)}`] = jamSeed(next, jamsPerTurn(scrim));
+    }
     try {
       await updateDoc(doc(this.firestore, 'sessions', id), updates);
     } catch (err) {

@@ -10,6 +10,7 @@ import {
   periodTimeLabel,
   jamKey,
   jamMatchup,
+  jamsPerTurn,
   scoreAt,
   scoringPeriodsFor,
   scrimFormat,
@@ -77,7 +78,7 @@ import { ScrimJamBarComponent } from './scrim-jam-bar.component';
               <div class="duty" data-testid="scrim-duty">
                 <mat-icon>schedule</mat-icon>
                 @if (isJams()) {
-                  {{ name(team) }} playing · you score jam {{ nextJamDuty(jam, team) }}
+                  {{ name(team) }} playing · you score jam {{ nextJamDuty(jam, team, perTurn()) }}
                 } @else if (nextDuty(); as next) {
                   {{ name(team) }} playing · you score period {{ next }}
                   @if (scrim.periods[next - 1].start; as start) {
@@ -419,6 +420,8 @@ export class ScrimBoardComponent {
     return topFor(this.tops(), m, team);
   }
 
+  perTurn = computed(() => jamsPerTurn(this.session()?.scrim));
+
   isJams = computed(() => {
     const scrim = this.session()?.scrim;
     return !!scrim && scrimFormat(scrim) === 'jams';
@@ -430,7 +433,7 @@ export class ScrimBoardComponent {
     if (!scrim) return 0;
     let total = 0;
     for (let n = 1; n <= (scrim.currentJam ?? 1); n++) {
-      const m = jamMatchup(n);
+      const m = jamMatchup(n, this.perTurn());
       if (m.teams.includes(team) && m.teams.includes(opponent)) {
         total += scoreAt(scrim, jamKey(n), team);
       }

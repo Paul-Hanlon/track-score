@@ -92,6 +92,8 @@ export interface Scrim {
   currentPeriod: number;
   /** Jams format: the jam being played, 1-based and counted across the whole scrim. */
   currentJam?: number;
+  /** Jams format: how many jams in a row the same two teams play before the next pair is up. */
+  jamsPerTurn?: number;
   phase: ScrimPhase;
   periods: ScrimPeriod[];
   /**

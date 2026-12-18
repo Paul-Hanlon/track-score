@@ -134,15 +134,33 @@ export function jamKey(n: number): string {
   return `j${n}`;
 }
 
-/** Jams format: who plays jam n (1-based). The rotation runs on across periods. */
-export function jamMatchup(n: number): Matchup {
-  return SCRIM_SCHEDULE[(((n - 1) % 6) + 6) % 6];
+export const MAX_JAMS_PER_TURN = 10;
+
+/** Jams format: how many jams in a row each pair plays (1 if unset). */
+export function jamsPerTurn(scrim: Scrim | null | undefined): number {
+  const k = Math.round(scrim?.jamsPerTurn ?? 1);
+  return k >= 1 && k <= MAX_JAMS_PER_TURN ? k : 1;
+}
+
+/**
+ * Jams format: who plays jam n (1-based) when each pair plays `perTurn` jams in a row.
+ * The rotation runs on across periods.
+ */
+export function jamMatchup(n: number, perTurn = 1): Matchup {
+  const turn = Math.floor((n - 1) / perTurn);
+  return SCRIM_SCHEDULE[((turn % 6) + 6) % 6];
 }
 
 /** Zero scores for the two teams playing in jam n. */
-export function jamSeed(n: number): Partial<Record<TeamKey, number>> {
-  const m = jamMatchup(n);
+export function jamSeed(n: number, perTurn = 1): Partial<Record<TeamKey, number>> {
+  const m = jamMatchup(n, perTurn);
   return { [m.teams[0]]: 0, [m.teams[1]]: 0 };
+}
+
+/** "J3" for one jam a turn, or the turn's jams, e.g. "J3–4". */
+export function turnLabel(turn: number, perTurn: number): string {
+  const first = (turn - 1) * perTurn + 1;
+  return perTurn === 1 ? `J${first}` : `J${first}–${first + perTurn - 1}`;
 }
 
 /** The matchup of a period in the periods format. */
@@ -152,7 +170,7 @@ export function periodMatchup(period: ScrimPeriod): Matchup {
 
 /** Who is playing right now: the current period's matchup, or the current jam's. */
 export function currentMatchup(scrim: Scrim): Matchup | null {
-  if (scrimFormat(scrim) === 'jams') return jamMatchup(scrim.currentJam ?? 1);
+  if (scrimFormat(scrim) === 'jams') return jamMatchup(scrim.currentJam ?? 1, jamsPerTurn(scrim));
   const period = scrim.periods[scrim.currentPeriod - 1];
   return period ? periodMatchup(period) : null;
 }
@@ -169,9 +187,11 @@ export function scoreAt(scrim: Scrim, key: string, team: TeamKey): number {
 }
 
 /** Jams format: the first jam after `jam` in which `team` sits out and keeps score. */
-export function nextOffJam(jam: number, team: TeamKey): number {
-  for (let n = jam + 1; n <= jam + 3; n++) if (offTeam(jamMatchup(n)) === team) return n;
-  return jam + 3;
+export function nextOffJam(jam: number, team: TeamKey, perTurn = 1): number {
+  for (let n = jam + 1; n <= jam + 3 * perTurn; n++) {
+    if (offTeam(jamMatchup(n, perTurn)) === team) return n;
+  }
+  return jam + 3 * perTurn;
 }
 
 /**
@@ -231,6 +251,7 @@ export function createScrim(
     periods,
     scores,
     keepers: previous?.keepers ?? { team1: [], team2: [], team3: [] },
+    ...(previous?.jamsPerTurn ? { jamsPerTurn: previous.jamsPerTurn } : {}),
     ...(previous?.tops ? { tops: previous.tops } : {}),
   };
 }
@@ -302,12 +323,17 @@ export function teamRunningOrder(scrim: Scrim, team: TeamKey): TeamPeriodView[] 
 }
 
 /** Jams format: a team's part in one turn of the six-jam rotation (jams 1–6). */
-export function teamJamCycle(scrim: Scrim, team: TeamKey): Omit<TeamPeriodView, 'period'>[] {
+export function teamJamCycle(
+  scrim: Scrim,
+  team: TeamKey,
+): (Omit<TeamPeriodView, 'period'> & { label: string })[] {
   const tops = scrimTops(scrim);
+  const k = jamsPerTurn(scrim);
   return SCRIM_SCHEDULE.map((m, i) => {
     const playing = m.teams.includes(team);
     return {
       n: i + 1,
+      label: turnLabel(i + 1, k),
       playing,
       opponent: playing ? m.teams.find((t) => t !== team)! : null,
       top: playing ? topFor(tops, m, team) : null,
@@ -399,7 +425,7 @@ export function computeScrimResults(scrim: Scrim): ScrimResults {
     return { n, teams: [m.teams[0], m.teams[1]], white: m.white, off: offTeam(m), scores, winner };
   };
   const periods: BoutResult[] = jams
-    ? playedJams(scrim).map((n) => bout(n, jamKey(n), jamMatchup(n)))
+    ? playedJams(scrim).map((n) => bout(n, jamKey(n), jamMatchup(n, jamsPerTurn(scrim))))
     : scrim.periods.map((p, i) => bout(i + 1, periodKey(i + 1), periodMatchup(p)));
 
   const pairs: [TeamKey, TeamKey][] = [

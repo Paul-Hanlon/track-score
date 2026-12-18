@@ -19,6 +19,7 @@ import {
   scrimFormat,
   scrimTeamName,
   teamJamCycle,
+  jamsPerTurn,
   teamRunningOrder,
 } from '../../core/scrim/scrim';
 import { BrandHeaderComponent } from '../../shared/components/brand-header.component';
@@ -84,11 +85,11 @@ import { BrandHeaderComponent } from '../../shared/components/brand-header.compo
                 @if (isJams()) {
                   <section>
                     <h3>Jam rotation</h3>
-                    <ol class="games" data-testid="team-jam-cycle">
+                    <ol class="games cycle" data-testid="team-jam-cycle">
                       @for (g of jamCycle(team); track g.n) {
                         <li [class.off]="!g.playing">
-                          <span class="pn">J{{ g.n }}</span>
-                          <span class="time"></span>
+                          <span class="pn">{{ g.label }}</span>
+
                           @if (g.playing) {
                             <span class="what">
                               <span class="jersey-dot" [style.background]="g.top!.hex"></span>
@@ -102,7 +103,8 @@ import { BrandHeaderComponent } from '../../shared/components/brand-header.compo
                       }
                     </ol>
                     <p class="count">
-                      Repeats every 6 jams, right through {{ scrim.periods.length }}
+                      Repeats every {{ 6 * perTurn() }} jams, right through
+                      {{ scrim.periods.length }}
                       {{ scrim.periods.length === 1 ? 'period' : 'periods' }}
                       @if (periodTimes(); as times) {
                         ({{ times }})
@@ -354,6 +356,10 @@ import { BrandHeaderComponent } from '../../shared/components/brand-header.compo
       border: 1.5px solid var(--color-border-strong);
     }
 
+    .games.cycle li {
+      grid-template-columns: 3.75rem 1fr;
+    }
+
     .players {
       list-style: none;
       margin: 0;
@@ -458,6 +464,8 @@ export class ScrimRostersComponent implements OnInit, OnDestroy {
     const scrim = this.session()?.scrim;
     return scrim ? teamJamCycle(scrim, team) : [];
   }
+
+  perTurn = computed(() => jamsPerTurn(this.session()?.scrim));
 
   periodTimes = computed(() =>
     (this.session()?.scrim?.periods ?? []).map(periodTimeLabel).filter(Boolean).join(', '),

@@ -2,7 +2,7 @@ import { Component, computed, inject } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { SessionService } from '../../core/services/session.service';
 import { TeamKey } from '../../core/models/session.model';
-import { jamMatchup, offTeam, scrimTeamName } from '../../core/scrim/scrim';
+import { jamMatchup, jamsPerTurn, offTeam, scrimTeamName } from '../../core/scrim/scrim';
 
 /**
  * Jams format: hand-over to the next jam. Shown to the team scoring this jam and to the host;
@@ -82,7 +82,9 @@ export class ScrimJamBarComponent {
   private sessionService = inject(SessionService);
 
   jam = computed(() => this.sessionService.currentSession()?.scrim?.currentJam ?? null);
-  upNext = computed(() => jamMatchup((this.jam() ?? 0) + 1));
+  upNext = computed(() =>
+    jamMatchup((this.jam() ?? 0) + 1, jamsPerTurn(this.sessionService.currentSession()?.scrim)),
+  );
   nextOff = computed(() => offTeam(this.upNext()));
 
   name(team: TeamKey): string {
