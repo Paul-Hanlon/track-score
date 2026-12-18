@@ -1,12 +1,29 @@
-.watch {
+/* Bottom row: team toggles, then the pause button taking the rest. */
+.dock {
+  position: sticky;
+  bottom: 0;
   display: flex;
   gap: var(--space-sm);
-  margin-bottom: var(--space-sm);
+  margin-top: auto;
+  padding: var(--space-sm) 0 calc(var(--space-sm) + env(safe-area-inset-bottom));
+  background: var(--color-bg);
+}
+
+.watch {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  gap: var(--space-sm);
 }
 
 .chip-btn {
   flex: 1;
-  padding: 10px;
+  min-width: 0;
+  min-height: 56px;
+  padding: 0 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font: inherit;
   font-weight: 700;
   border: var(--stroke) solid var(--color-border-strong);
@@ -119,17 +136,20 @@ h3 {
 }
 
 .pause {
-  width: 100%;
-  margin-bottom: var(--space-sm);
+  flex: 0 0 auto;
+  padding: 0 20px;
+  min-height: 56px;
+  white-space: nowrap;
 }
 
 /* The penalty tracker's page: fills the screen under the scores and scrolls on its own. */
 :host(.page) {
-  display: block;
   flex: 1 1 0;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
   overflow-y: auto;
-  padding: var(--space-md) var(--space-md) calc(var(--space-lg) + env(safe-area-inset-bottom));
+  padding: var(--space-md) var(--space-md) 0;
   border-top: var(--stroke) solid var(--color-border-strong);
   background: var(--color-bg);
 }

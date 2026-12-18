@@ -17,42 +17,6 @@ import { PENALTY_STAND_MS, formatClock, penaltyLeft } from '../../core/scrim/jam
   host: { '[class.page]': 'page()' },
   template: `
     @if (session(); as s) {
-      <div class="watch" role="group" aria-label="Teams I track">
-        @for (t of playing(); track t) {
-          <button
-            type="button"
-            class="chip-btn"
-            [class.on]="watching().includes(t)"
-            [attr.aria-pressed]="watching().includes(t)"
-            (click)="toggle(t)"
-          >
-            {{ name(t) }}
-          </button>
-        }
-      </div>
-      @if (!crew.hasJamTimer()) {
-        @if (total()) {
-          @if (crew.penaltiesPaused()) {
-            <button
-              type="button"
-              class="pill pill-accent pause"
-              (click)="crew.pausePenaltyClocks(false)"
-            >
-              <mat-icon>play_arrow</mat-icon> Jam on · resume penalty clocks
-            </button>
-          } @else {
-            <button
-              type="button"
-              class="pill pill-ink pause"
-              (click)="crew.pausePenaltyClocks(true)"
-            >
-              <mat-icon>pause</mat-icon> Jam over · pause penalty clocks
-            </button>
-          }
-        }
-        <p class="hint">No jam timer: pause the penalty clocks when a jam ends.</p>
-      }
-
       @if (box().length) {
         <ol class="in-box" data-testid="penalty-list">
           @for (p of box(); track p.id) {
@@ -110,6 +74,45 @@ import { PENALTY_STAND_MS, formatClock, penaltyLeft } from '../../core/scrim/jam
           }
         </div>
       }
+
+      <!-- In thumb reach: which teams I track, and (no jam timer) the whole-box pause -->
+      <div class="dock" [class.with-pause]="!crew.hasJamTimer() && total()">
+        <div class="watch" role="group" aria-label="Teams I track">
+          @for (t of playing(); track t) {
+            <button
+              type="button"
+              class="chip-btn"
+              [class.on]="watching().includes(t)"
+              [attr.aria-pressed]="watching().includes(t)"
+              (click)="toggle(t)"
+            >
+              {{ name(t) }}
+            </button>
+          }
+        </div>
+        @if (!crew.hasJamTimer() && total()) {
+          @if (crew.penaltiesPaused()) {
+            <button
+              type="button"
+              class="pill pill-accent pause"
+              (click)="crew.pausePenaltyClocks(false)"
+              aria-label="Jam on · resume penalty clocks"
+            >
+              <mat-icon>play_arrow</mat-icon> Resume
+            </button>
+          } @else {
+            <button
+              type="button"
+              class="pill pill-ink pause"
+              (click)="crew.pausePenaltyClocks(true)"
+              aria-label="Jam over · pause penalty clocks"
+              title="No jam timer: pause the penalty clocks when a jam ends"
+            >
+              <mat-icon>pause</mat-icon> Pause
+            </button>
+          }
+        }
+      </div>
     }
   `,
 })
