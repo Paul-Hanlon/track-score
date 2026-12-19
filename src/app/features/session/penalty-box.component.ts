@@ -154,13 +154,13 @@ import { DEFAULT_MAX_PENALTIES, PENALTY_STAND_MS, formatClock } from '../../core
             }
           </button>
         </div>
-        <div class="watch" role="group" aria-label="Teams I track">
+        <div class="watch" role="group" aria-label="Show one team">
           @for (t of playing(); track t) {
             <button
               type="button"
               class="chip-btn"
-              [class.on]="watching().includes(t)"
-              [attr.aria-pressed]="watching().includes(t)"
+              [class.on]="filter() === t"
+              [attr.aria-pressed]="filter() === t"
               (click)="toggle(t)"
             >
               {{ name(t) }}
@@ -211,10 +211,12 @@ export class PenaltyBoxComponent implements OnDestroy {
   });
 
   private chosen = this.crew.penaltyTeams;
-  /** Teams I've picked, out of the ones playing (both until I pick). */
+  /** The team I've filtered to, if it's still on track (null: no filter). */
+  filter = computed(() => this.chosen()?.find((t) => this.playing().includes(t)) ?? null);
+  /** Teams to show: the filtered one, or both. */
   watching = computed(() => {
-    const picked = (this.chosen() ?? []).filter((t) => this.playing().includes(t));
-    return picked.length ? picked : this.playing();
+    const f = this.filter();
+    return f ? [f] : this.playing();
   });
   box = computed(() => {
     const s = this.session();
@@ -402,9 +404,8 @@ export class PenaltyBoxComponent implements OnDestroy {
     return s ? teamLabel(s, t) : t;
   }
 
+  /** Tap a team to show only them; tap them again to show both; tap the other to switch. */
   toggle(t: TeamKey): void {
-    const now = this.watching();
-    const next = now.includes(t) ? now.filter((x) => x !== t) : [...now, t];
-    this.chosen.set(next.length ? next : null);
+    this.chosen.set(this.filter() === t ? null : [t]);
   }
 }

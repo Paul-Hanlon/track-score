@@ -235,8 +235,16 @@ test('penalty box without a jam timer: one tracker per team, one pause for the w
   await host.getByRole('button', { name: 'Approve Sam Sin' }).click();
 
   // Pat watches Team 2, Sam watches Team 1
-  await pat.getByRole('button', { name: 'Team 1', exact: true }).click();
-  await sam.getByRole('button', { name: 'Team 2', exact: true }).click();
+  await pat.getByRole('button', { name: 'Team 2', exact: true }).click();
+  await sam.getByRole('button', { name: 'Team 1', exact: true }).click();
+  await expect(pat.getByRole('button', { name: 'Team 2', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(pat.getByRole('button', { name: 'Team 1', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
   await expect(pat.getByRole('button', { name: /Jane Smith/ })).toHaveCount(0);
   await expect(sam.getByRole('button', { name: /Nova Rush/ })).toHaveCount(0);
   await expect(pat.getByRole('button', { name: /pause penalty clocks/ })).toHaveCount(0);
@@ -269,6 +277,22 @@ test('penalty box without a jam timer: one tracker per team, one pause for the w
   await expect(nova).not.toContainText('Paused');
   await expect(jane).not.toContainText('Paused');
   await expect(nova.locator('.left')).not.toHaveText(frozen!, { timeout: 3_000 });
+
+  // Tapping the other team switches the filter to them
+  const team1 = pat.getByRole('button', { name: 'Team 1', exact: true });
+  await team1.click();
+  await expect(team1).toHaveAttribute('aria-pressed', 'true');
+  await expect(pat.getByRole('button', { name: 'Team 2', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+  await expect(pat.getByRole('button', { name: /Nova Rush/ })).toHaveCount(0);
+  await expect(pat.getByTestId('penalty')).toHaveCount(1);
+  await expect(pat.getByTestId('penalty')).toContainText('Jane Smith');
+  // Tapping it again clears the filter: both teams
+  await team1.click();
+  await expect(team1).toHaveAttribute('aria-pressed', 'false');
+  await expect(pat.getByTestId('penalty')).toHaveCount(2);
 });
 
 test('penalties count down after the jam timer is removed', async ({ browser }) => {
