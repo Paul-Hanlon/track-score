@@ -2,7 +2,11 @@ import {
   ApplicationConfig,
   provideBrowserGlobalErrorListeners,
   APP_INITIALIZER,
+  inject,
+  isDevMode,
+  provideAppInitializer,
 } from '@angular/core';
+import { provideServiceWorker } from '@angular/service-worker';
 import { provideRouter, withNavigationErrorHandler } from '@angular/router';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { provideFirebaseApp, initializeApp } from '@angular/fire/app';
@@ -18,6 +22,7 @@ import {
 import { routes } from './app.routes';
 import { reloadOnStaleChunk } from './core/chunk-reload';
 import { environment } from '../environments/environment';
+import { AppUpdate } from './core/app-update';
 
 function connectEmulators(auth: Auth, firestore: Firestore) {
   return () => {
@@ -38,6 +43,14 @@ export const appConfig: ApplicationConfig = {
     provideFirestore(() => getFirestore()),
     provideAnalytics(() => getAnalytics()),
     ScreenTrackingService,
+    // Installable, offline-ready app shell (production builds only)
+    provideServiceWorker('ngsw-worker.js', {
+      enabled: !isDevMode(),
+      registrationStrategy: 'registerWhenStable:30000',
+    }),
+    provideAppInitializer(() => {
+      inject(AppUpdate);
+    }),
     {
       provide: APP_INITIALIZER,
       useFactory: connectEmulators,
