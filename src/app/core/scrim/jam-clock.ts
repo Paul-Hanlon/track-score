@@ -265,7 +265,7 @@ export function penaltyLeft(
   fallbackMs = PENALTY_MS,
 ): number {
   const windows = clock ? settle(clock, now).windows : null;
-  const total = clock?.penaltyMs ?? fallbackMs;
+  const total = (clock?.penaltyMs ?? fallbackMs) * (p.count ?? 1);
   return Math.max(0, total - served(p, windows, now));
 }
 

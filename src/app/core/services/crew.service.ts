@@ -18,6 +18,7 @@ import {
   clockView,
   newClock,
   pausePenalties,
+  penaltyLeft,
   settle,
 } from '../scrim/jam-clock';
 import { jamKey, jamSeed, jamsPerTurn, scrimFormat } from '../scrim/scrim';
@@ -124,7 +125,22 @@ export class CrewService {
       const s = settle(c, now);
       if (s.advance > 0 || s.clock.phase !== c.phase) void this.runClock(null);
     });
+    // A skater whose penalty time is up leaves the box by themselves. Any penalty tracker's
+    // phone (or the jam timer's, or the host's) does it; deleting twice is harmless.
+    effect(() => {
+      const now = this.now();
+      if (!this.amPenaltyTracker() && !this.canRunClock()) return;
+      const s = this.session();
+      for (const [id, p] of Object.entries(s?.penalties ?? {})) {
+        if (this.autoReleased.has(id) || penaltyLeft(p, s?.clock, now) > 0) continue;
+        this.autoReleased.add(id);
+        void this.release(id).catch(() => this.autoReleased.delete(id));
+      }
+    });
   }
+
+  /** Penalties this phone has already let out, so it asks once. */
+  private autoReleased = new Set<string>();
 
   private ref() {
     const id = this.sessions.sessionId();
@@ -359,6 +375,22 @@ export class CrewService {
     } catch (err) {
       console.warn('Penalty pause rejected', err);
     }
+  }
+
+  /** Another penalty for a skater already in the box: they sit both, back to back. */
+  async addPenalty(id: string): Promise<void> {
+    const ref = this.ref();
+    const p = this.session()?.penalties?.[id];
+    if (ref && p) await updateDoc(ref, { [`penalties.${id}.count`]: (p.count ?? 1) + 1 });
+  }
+
+  /** Takes one penalty off (a mistaken tap); the last one lets them out. */
+  async cancelPenalty(id: string): Promise<void> {
+    const ref = this.ref();
+    const p = this.session()?.penalties?.[id];
+    if (!ref || !p) return;
+    if ((p.count ?? 1) > 1) await updateDoc(ref, { [`penalties.${id}.count`]: (p.count ?? 1) - 1 });
+    else await this.release(id);
   }
 
   async release(id: string): Promise<void> {

@@ -65,17 +65,6 @@ h3 {
   &.stand {
     background: #ffd27a;
   }
-
-  &.done {
-    background: var(--color-accent);
-    animation: pulse 0.8s ease-in-out infinite alternate;
-  }
-}
-
-@keyframes pulse {
-  to {
-    box-shadow: 0 0 0 4px var(--color-primary);
-  }
 }
 
 .tap {
@@ -125,6 +114,20 @@ h3 {
   }
 }
 
+.time {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.times {
+  padding: 1px 6px;
+  font-size: 0.75rem;
+  border-radius: var(--radius-chip);
+  background: var(--color-text);
+  color: var(--color-accent);
+}
+
 .x {
   position: absolute;
   top: 2px;
@@ -136,7 +139,7 @@ h3 {
   color: var(--color-text-muted);
 }
 
-.done .tap {
+.in .tap {
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
@@ -154,10 +157,6 @@ h3 {
 .holding .hold-fill {
   right: 0;
   transition: right 0.8s linear;
-}
-
-.skater.holding {
-  animation: none;
 }
 
 /* The team's colour, with a grey edge so white tops still show. */

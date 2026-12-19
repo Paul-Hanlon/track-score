@@ -106,6 +106,8 @@ export interface Penalty {
   /** Without a jam timer, the penalty tracker pauses penalty clocks between jams. */
   paused?: boolean;
   startedBy: string;
+  /** Penalties stacked on this skater, served back to back (absent = 1). */
+  count?: number;
 }
 
 /**

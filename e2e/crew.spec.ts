@@ -87,7 +87,14 @@ test('crew: volunteers approved, jam timer runs the clock, penalties pause betwe
   await pens.getByRole('button', { name: '#12 Jane Smith', exact: true }).click();
   const penalty = pens.getByTestId('penalty');
   await expect(penalty).toContainText('Jane Smith');
-  await expect(pens.getByRole('button', { name: '#12 Jane Smith', exact: true })).toBeDisabled();
+  // A second penalty for the same skater: tap again and she sits both, back to back
+  await pens.getByRole('button', { name: '#12 Jane Smith', exact: true }).click();
+  await expect(penalty.getByTestId('penalty-count')).toHaveText('×2');
+  await expect(penalty.locator('.left')).toContainText(/[01]:[0-9]{2}/);
+  // ✕ takes one off again
+  await pens.getByRole('button', { name: 'Cancel #12 Jane Smith' }).click();
+  await expect(penalty.getByTestId('penalty-count')).toHaveCount(0);
+  await expect(penalty).toHaveCount(1);
 
   // Jam ended early: the jam number stays, the penalty clock stops
   await timer.getByRole('button', { name: 'End jam' }).click();
@@ -120,8 +127,16 @@ test('crew: volunteers approved, jam timer runs the clock, penalties pause betwe
   await expect(host.getByTestId('game-jam')).toHaveText('Jam 1');
   await expect(timer.getByTestId('clock-label')).toHaveText('Waiting for jam 1');
 
-  // Released early (or a mistake): gone from the box
-  await pens.getByRole('button', { name: 'Cancel #12 Jane Smith' }).click();
+  // A tap adds a penalty; holding lets her out early
+  const jane = pens.getByRole('button', { name: '#12 Jane Smith', exact: true });
+  const box = (await jane.boundingBox())!;
+  await pens.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await pens.mouse.down();
+  await expect(penalty).toContainText('Releasing');
+  await expect(penalty).toHaveCount(0, { timeout: 3_000 });
+  await pens.mouse.up();
+  // The click at the end of the hold doesn't start a new penalty
+  await pens.waitForTimeout(500);
   await expect(penalty).toHaveCount(0);
 });
 

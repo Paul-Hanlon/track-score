@@ -137,6 +137,22 @@ describe('starting a period with its lineup', () => {
   });
 });
 
+describe('stacked penalties', () => {
+  it('two penalties are served back to back', () => {
+    const p: Penalty = {
+      team: 'team1',
+      player: 'J',
+      servedMs: 0,
+      since: 0,
+      seq: 0,
+      startedBy: 'u',
+    };
+    expect(penaltyLeft(p, undefined, 10_000)).toBe(20_000);
+    expect(penaltyLeft({ ...p, count: 2 }, undefined, 10_000)).toBe(50_000);
+    expect(penaltyLeft({ ...p, count: 2 }, undefined, 70_000)).toBe(0);
+  });
+});
+
 describe('penalty pause without a jam timer', () => {
   it('stops the clock while paused and carries on from the same time', () => {
     const p: Penalty = {

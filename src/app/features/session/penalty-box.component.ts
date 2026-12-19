@@ -21,7 +21,7 @@ import { PENALTY_STAND_MS, formatClock, penaltyLeft } from '../../core/scrim/jam
     @if (session(); as s) {
       <!-- Each skater is one box: tap to start their penalty, which then counts down in it -->
       @for (g of groups(); track g.team) {
-        <h3>{{ name(g.team) }} · tap to start</h3>
+        <h3>{{ name(g.team) }} · tap to start · hold to release</h3>
         <div class="players">
           @for (k of g.skaters; track k.label) {
             @let p = k.penalty;
@@ -29,47 +29,52 @@ import { PENALTY_STAND_MS, formatClock, penaltyLeft } from '../../core/scrim/jam
               class="skater"
               [attr.data-testid]="p ? 'penalty' : 'skater'"
               [class.in]="!!p"
-              [class.stand]="p && p.left > 0 && p.left <= stand"
-              [class.done]="p && p.left === 0"
+              [class.stand]="p && p.left <= stand"
               [class.holding]="!!p && holding() === p.id"
             >
+              <!-- Out: tap starts a penalty. In: tap adds another, hold lets them out early -->
               <button
                 type="button"
                 class="tap"
-                [disabled]="!!p && p.left > 0"
-                [attr.aria-label]="p && p.left === 0 ? 'Release ' + k.label : k.label"
-                (click)="tapped(g.team, k.label, p?.id ?? null, $event)"
-                (pointerdown)="p && p.left === 0 && hold(p.id)"
+                [attr.aria-label]="k.label"
+                [attr.aria-description]="
+                  p ? 'Tap for another penalty, hold to release early' : 'Tap to start a penalty'
+                "
+                (click)="tapped(g.team, k.label, p?.id ?? null)"
+                (pointerdown)="p && hold(p.id)"
                 (pointerup)="letGo()"
                 (pointerleave)="letGo()"
                 (pointercancel)="letGo()"
-                (contextmenu)="p && p.left === 0 && $event.preventDefault()"
+                (contextmenu)="p && $event.preventDefault()"
               >
                 <span class="name">{{ k.label }}</span>
                 @if (p) {
                   <span class="left">
-                    @if (p.left === 0) {
-                      <small>{{ holding() === p.id ? 'Keep holding' : 'Hold to release' }}</small>
+                    @if (holding() === p.id) {
+                      <small>Releasing…</small>
                     } @else if (p.paused) {
                       <small>Paused</small>
                     } @else if (p.left <= stand) {
                       <small>Stand</small>
                     }
-                    {{ fmt(p.left) }}
+                    <span class="time">
+                      {{ fmt(p.left) }}
+                      @if ((p.count ?? 1) > 1) {
+                        <b class="times" data-testid="penalty-count">×{{ p.count }}</b>
+                      }
+                    </span>
                   </span>
                 }
               </button>
-              @if (p && p.left > 0) {
+              @if (p) {
                 <button
                   type="button"
                   class="x"
-                  (click)="crew.release(p.id)"
+                  (click)="crew.cancelPenalty(p.id)"
                   [attr.aria-label]="'Cancel ' + k.label"
                 >
                   <mat-icon>close</mat-icon>
                 </button>
-              }
-              @if (p && p.left === 0) {
                 <!-- Fills while held; the skater is released when it's full -->
                 <span class="hold-fill"></span>
               }
@@ -193,28 +198,40 @@ export class PenaltyBoxComponent implements OnDestroy {
   private holdTimer: ReturnType<typeof setTimeout> | null = null;
   static readonly HOLD_MS = 800;
 
-  /** Released only by holding, so a stray tap can't let someone out early. */
+  /** Set when a hold has done its job (or been held a while), so the click after it is ignored. */
+  private swallowClick = false;
+  private heldSince = 0;
+
+  /** Early release only by holding, so a stray tap can't let someone out. */
   hold(id: string): void {
     this.letGo();
+    this.swallowClick = false;
+    this.heldSince = Date.now();
     this.holding.set(id);
     this.holdTimer = setTimeout(() => {
       this.holdTimer = null;
       this.holding.set(null);
+      this.swallowClick = true;
       navigator.vibrate?.([40]);
       void this.crew.release(id);
     }, PenaltyBoxComponent.HOLD_MS);
   }
 
   letGo(): void {
+    // A hold given up part-way is not a tap: don't add a penalty for it.
+    if (this.holdTimer && Date.now() - this.heldSince > 250) this.swallowClick = true;
     if (this.holdTimer) clearTimeout(this.holdTimer);
     this.holdTimer = null;
     this.holding.set(null);
   }
 
-  tapped(team: TeamKey, label: string, id: string | null, e: MouseEvent): void {
-    if (!id) void this.crew.startPenalty(team, label);
-    // Keyboard (Enter/Space) has no hold: it releases straight away.
-    else if (e.detail === 0) void this.crew.release(id);
+  tapped(team: TeamKey, label: string, id: string | null): void {
+    if (this.swallowClick) {
+      this.swallowClick = false;
+      return;
+    }
+    if (id) void this.crew.addPenalty(id);
+    else void this.crew.startPenalty(team, label);
   }
 
   ngOnDestroy(): void {
