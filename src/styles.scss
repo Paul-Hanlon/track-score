@@ -48,7 +48,7 @@
   --shadow-md: 0 4px 18px rgba(11, 16, 38, 0.08);
   --shadow-lg: 0 12px 30px rgba(11, 16, 38, 0.14);
 
-  --header-height: 72px;
+  --header-height: 52px;
   --max-width: 1200px;
 }
 
@@ -112,7 +112,12 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-h1, h2, h3, h4, h5, h6 {
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
   font-family: var(--font-heading);
   font-weight: 700;
   line-height: 1.2;
@@ -138,7 +143,9 @@ h1, h2, h3, h4, h5, h6 {
   text-transform: uppercase;
   letter-spacing: 0.04em;
   cursor: pointer;
-  transition: transform 0.08s ease, box-shadow 0.08s ease;
+  transition:
+    transform 0.08s ease,
+    box-shadow 0.08s ease;
   background: var(--color-surface);
   color: var(--color-text);
 
@@ -153,9 +160,18 @@ h1, h2, h3, h4, h5, h6 {
   }
 }
 
-.pill-primary { background: var(--color-primary); color: #fff; }
-.pill-accent { background: var(--color-accent); color: var(--color-accent-ink); }
-.pill-ink { background: var(--color-text); color: var(--color-accent); }
+.pill-primary {
+  background: var(--color-primary);
+  color: #fff;
+}
+.pill-accent {
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+.pill-ink {
+  background: var(--color-text);
+  color: var(--color-accent);
+}
 
 .card-hard {
   background: var(--color-surface);

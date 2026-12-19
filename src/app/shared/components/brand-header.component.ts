@@ -51,20 +51,20 @@ import { Component, input } from '@angular/core';
       gap: var(--space-md);
       max-width: var(--max-width);
       margin: 0 auto;
-      padding: 12px var(--space-md);
+      padding: 6px var(--space-md);
       min-height: var(--header-height);
     }
 
     .brand-mark {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       min-width: 0;
     }
 
     .logo {
-      width: 40px;
-      height: 40px;
+      width: 30px;
+      height: 30px;
       flex-shrink: 0;
     }
 
@@ -78,13 +78,13 @@ import { Component, input } from '@angular/core';
     .wordmark {
       font-family: var(--font-display);
       font-weight: 700;
-      font-size: 1.15rem;
+      font-size: 1.05rem;
       letter-spacing: -0.01em;
       color: var(--color-text);
     }
 
     .tagline {
-      margin-top: 4px;
+      margin-top: 2px;
       font-family: var(--font-mono);
       font-size: 0.625rem;
       letter-spacing: 0.15em;
@@ -98,7 +98,25 @@ import { Component, input } from '@angular/core';
     .brand-actions {
       display: flex;
       align-items: center;
-      gap: var(--space-sm);
+      gap: 6px;
+    }
+
+    // Header buttons, whichever page puts them here: compact, so the bar stays one slim line
+    .brand-actions ::ng-deep .icon-btn {
+      width: 34px;
+      height: 34px;
+      box-shadow: none;
+
+      .mat-icon {
+        width: 20px;
+        height: 20px;
+        font-size: 20px;
+      }
+
+      &:hover {
+        transform: none;
+        box-shadow: none;
+      }
     }
 
     @media (max-width: 480px) {
@@ -107,28 +125,34 @@ import { Component, input } from '@angular/core';
       }
 
       .wordmark {
-        font-size: 1rem;
+        font-size: 0.95rem;
+      }
+
+      .logo {
+        width: 26px;
+        height: 26px;
       }
 
       .brand-inner {
-        min-height: 60px;
+        min-height: 46px;
+        padding: 4px 12px;
       }
     }
 
     // Claim back vertical space on short-height landscape phones
     @media (orientation: landscape) and (max-height: 500px) {
       .brand-inner {
-        min-height: 44px;
-        padding: 6px var(--space-md);
+        min-height: 40px;
+        padding: 3px var(--space-md);
       }
 
       .logo {
-        width: 28px;
-        height: 28px;
+        width: 24px;
+        height: 24px;
       }
 
       .wordmark {
-        font-size: 0.95rem;
+        font-size: 0.9rem;
       }
 
       .tagline {
