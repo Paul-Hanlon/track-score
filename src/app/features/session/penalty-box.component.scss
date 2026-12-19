@@ -48,12 +48,8 @@
   color: var(--color-text-muted);
 }
 
-h3 {
-  margin: var(--space-md) 0 var(--space-sm);
-  font-size: 0.875rem;
-}
-
 .players {
+  margin-top: var(--space-md);
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
   gap: var(--space-sm);

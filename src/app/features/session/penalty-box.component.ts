@@ -26,8 +26,7 @@ import { DEFAULT_MAX_PENALTIES, PENALTY_STAND_MS, formatClock } from '../../core
     @if (session(); as s) {
       <!-- Each skater is one box: tap to start their penalty, which then counts down in it -->
       @for (g of groups(); track g.team) {
-        <h3>{{ name(g.team) }}</h3>
-        <div class="players">
+        <div class="players" role="group" [attr.aria-label]="name(g.team)">
           @for (k of g.skaters; track k.label) {
             @let p = k.penalty;
             <div
