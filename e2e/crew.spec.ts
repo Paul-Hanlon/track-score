@@ -94,7 +94,16 @@ test('crew: volunteers approved, jam timer runs the clock, penalties pause betwe
   await timerBtn.click();
   await timerBtn.click();
   await expect(pens.getByTestId('queue-count')).toHaveText('2');
+  // Holding the timer shows the waiting timers; tapping elsewhere hides them
+  const tb = (await timerBtn.boundingBox())!;
+  await pens.mouse.move(tb.x + tb.width / 2, tb.y + tb.height / 2);
+  await pens.mouse.down();
   await expect(pens.getByTestId('penalty-queue').locator('li')).toHaveCount(2);
+  await pens.mouse.up();
+  // ...and the hold didn't add a timer
+  await expect(pens.getByTestId('queue-count')).toHaveText('2');
+  await pens.mouse.click(10, 10);
+  await expect(pens.getByTestId('penalty-queue')).toHaveCount(0);
   // The first skater tapped takes the oldest timer
   await pens.getByRole('button', { name: '#12 Jane Smith', exact: true }).click();
   await expect(penalty).toContainText('Jane Smith');
@@ -103,6 +112,16 @@ test('crew: volunteers approved, jam timer runs the clock, penalties pause betwe
   await pens.getByRole('button', { name: '#12 Jane Smith', exact: true }).click();
   await expect(penalty.getByTestId('penalty-count')).toHaveText('×2');
   await expect(pens.getByTestId('queue-count')).toHaveCount(0);
+  // A timer started by mistake: hold the timer and drop it with ✕
+  await timerBtn.click();
+  await expect(pens.getByTestId('queue-count')).toHaveText('1');
+  await pens.mouse.move(tb.x + tb.width / 2, tb.y + tb.height / 2);
+  await pens.mouse.down();
+  await pens.getByRole('button', { name: 'Drop timer 1' }).waitFor();
+  await pens.mouse.up();
+  await pens.getByRole('button', { name: 'Drop timer 1' }).click();
+  await expect(pens.getByTestId('queue-count')).toHaveCount(0);
+  await expect(penalty).toHaveCount(1);
   // Her record fills a circle per penalty, out of the 7 allowed
   await expect(penalty.getByTestId('penalty-dots')).toHaveAttribute(
     'aria-label',

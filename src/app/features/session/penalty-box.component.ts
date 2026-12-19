@@ -22,7 +22,11 @@ import {
   selector: 'app-penalty-box',
   imports: [MatIconModule, PenaltyAmendComponent],
   styleUrls: ['./penalty-box.component.scss', './penalty-timer.scss'],
-  host: { '[class.page]': 'page()' },
+  host: {
+    '[class.page]': 'page()',
+    // Tapping anywhere but the timer or its list hides the list again
+    '(document:pointerdown)': 'hideQueueUnlessInside($event)',
+  },
   template: `
     @if (session(); as s) {
       <!-- Each skater is one box: tap to start their penalty, which then counts down in it -->
@@ -110,11 +114,14 @@ import {
         <app-penalty-amend [team]="a.team" [player]="a.player" (closed)="amending.set(null)" />
       }
 
+      <!-- Room to scroll the last skaters clear of the timer button -->
+      <div class="timer-room"></div>
+
       <!-- In thumb reach: which teams I track, and (no jam timer) the whole-box pause -->
       <div class="dock" [class.with-pause]="!crew.hasJamTimer() && total()">
         <!-- The penalty timer: tap as the skater sits, then tap who it was. Taps queue up. -->
         <div class="timer-zone">
-          @if (queue().length) {
+          @if (showQueue() && queue().length) {
             <ol class="queue" data-testid="penalty-queue" aria-label="Timers waiting for a skater">
               @for (q of queue(); track q.id; let first = $first) {
                 <li [class.next]="first">
@@ -129,14 +136,19 @@ import {
                 </li>
               }
             </ol>
-          } @else if (nudge()) {
+          } @else if (nudge() && !queue().length) {
             <p class="nudge" role="status">Tap the timer first, then the skater</p>
           }
           <button
             type="button"
             class="timer"
             data-testid="penalty-timer"
-            (click)="crew.queuePenalty()"
+            (click)="timerTapped()"
+            (pointerdown)="timerDown()"
+            (pointerup)="timerUp()"
+            (pointerleave)="timerUp()"
+            (pointercancel)="timerUp()"
+            (contextmenu)="$event.preventDefault()"
             [attr.aria-label]="
               'Start a penalty timer' + (queue().length ? ', ' + queue().length + ' waiting' : '')
             "
@@ -223,6 +235,42 @@ export class PenaltyBoxComponent implements OnDestroy {
     const now = this.crew.now();
     return this.crew.myQueue().map((q) => ({ ...q, left: penaltyLeft(q, s?.clock, now) }));
   });
+
+  /** The list of waiting timers, shown by holding the timer. */
+  showQueue = signal(false);
+  private timerHold: ReturnType<typeof setTimeout> | null = null;
+  private timerHeld = false;
+
+  /** Holding the timer shows the waiting timers (with ✕ to drop one) instead of adding one. */
+  timerDown(): void {
+    this.timerHeld = false;
+    this.timerHold = setTimeout(() => {
+      this.timerHold = null;
+      this.timerHeld = true;
+      navigator.vibrate?.([20]);
+      this.showQueue.set(true);
+    }, 500);
+  }
+
+  hideQueueUnlessInside(e: PointerEvent): void {
+    if (!this.showQueue()) return;
+    const t = e.target as Element | null;
+    if (!t?.closest?.('.timer-zone')) this.showQueue.set(false);
+  }
+
+  timerUp(): void {
+    if (this.timerHold) clearTimeout(this.timerHold);
+    this.timerHold = null;
+  }
+
+  timerTapped(): void {
+    if (this.timerHeld) {
+      this.timerHeld = false;
+      return;
+    }
+    this.showQueue.set(false);
+    void this.crew.queuePenalty();
+  }
 
   /** A skater tapped with no timer waiting: show how it works for a moment. */
   nudge = signal(false);

@@ -51,10 +51,15 @@
   line-height: 24px;
 }
 
+/* Held timer: the waiting timers float above it, newest at the top. */
 .queue {
+  position: absolute;
+  right: 0;
+  bottom: calc(64px + var(--space-sm));
+  z-index: 2;
   display: flex;
-  flex-wrap: wrap-reverse;
-  justify-content: flex-end;
+  flex-direction: column-reverse;
+  align-items: flex-end;
   gap: 4px;
   margin: 0;
   padding: 0;
@@ -63,9 +68,11 @@
   li {
     display: flex;
     align-items: center;
-    padding: 2px 2px 2px 10px;
+    gap: 6px;
+    padding: 4px 4px 4px 14px;
     font-family: var(--font-mono);
-    font-size: 0.875rem;
+    font-size: 1.125rem;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.2);
     border: var(--stroke) solid var(--color-border-strong);
     border-radius: var(--radius-chip);
     background: var(--color-surface);
@@ -86,9 +93,9 @@
     cursor: pointer;
 
     mat-icon {
-      width: 18px;
-      height: 18px;
-      font-size: 18px;
+      width: 24px;
+      height: 24px;
+      font-size: 24px;
     }
   }
 }
@@ -103,3 +110,7 @@
   color: #fff;
 }
 
+.timer-room {
+  flex: none;
+  height: calc(64px + var(--space-md));
+}
