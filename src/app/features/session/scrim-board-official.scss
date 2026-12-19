@@ -1,11 +1,29 @@
-/* Officials (jam timer, penalty trackers): period, jam and clock on one row. */
-.one-row {
-  padding: 6px var(--space-md);
+/* Officials (jam timer, penalty trackers): period, jam and clock on one slim row. */
+.period-bar.one-row {
+  padding: 3px var(--space-md);
+  min-height: 28px;
+
+  .period-count {
+    gap: 5px;
+
+    .period-label {
+      font-size: 0.625rem;
+      letter-spacing: 0.16em;
+    }
+
+    strong {
+      font-size: 1.125rem;
+    }
+
+    .period-of {
+      font-size: 0.75rem;
+    }
+  }
 
   .row-jam {
     margin-left: auto;
     font-family: var(--font-mono);
-    font-size: 0.875rem;
+    font-size: 0.8125rem;
     letter-spacing: 0.12em;
     text-transform: uppercase;
   }

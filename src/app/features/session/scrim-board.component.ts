@@ -222,7 +222,7 @@ import { CrewService } from '../../core/services/crew.service';
       display: flex;
       align-items: center;
       gap: var(--space-md);
-      padding: 8px var(--space-md);
+      padding: 5px var(--space-md);
       background: var(--color-text);
       color: var(--color-surface);
       border-top: var(--stroke) solid var(--color-border-strong);
@@ -242,7 +242,7 @@ import { CrewService } from '../../core/services/crew.service';
       }
 
       strong {
-        font-size: 1.75rem;
+        font-size: 1.375rem;
         line-height: 1;
         color: var(--color-accent);
       }

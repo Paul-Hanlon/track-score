@@ -33,7 +33,8 @@ import { CrewService } from '../../core/services/crew.service';
       display: flex;
       align-items: center;
       gap: var(--space-md);
-      padding: var(--space-sm) var(--space-md);
+      min-height: 28px;
+      padding: 3px var(--space-md);
       background: var(--color-text);
       color: #fff;
       font-family: var(--font-mono);
@@ -45,14 +46,15 @@ import { CrewService } from '../../core/services/crew.service';
       gap: 6px;
 
       .label {
-        font-size: 0.6875rem;
+        font-size: 0.625rem;
         letter-spacing: 0.16em;
         text-transform: uppercase;
         opacity: 0.75;
       }
 
       strong {
-        font-size: 1.5rem;
+        font-size: 1.125rem;
+        line-height: 1;
         color: var(--color-accent);
       }
 
@@ -68,11 +70,11 @@ import { CrewService } from '../../core/services/crew.service';
 
     .jam {
       margin-left: auto;
-      padding: 2px 10px;
+      padding: 1px 8px;
       border-radius: var(--radius-chip);
       background: var(--color-accent);
       color: var(--color-accent-ink);
-      font-size: 0.875rem;
+      font-size: 0.8125rem;
     }
   `,
 })
