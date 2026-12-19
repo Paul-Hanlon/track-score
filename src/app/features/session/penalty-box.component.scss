@@ -74,7 +74,7 @@ h3 {
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
-  padding: 10px 10px 14px;
+  padding: 10px 10px 20px;
   font: inherit;
   text-align: left;
   color: inherit;
@@ -159,31 +159,40 @@ h3 {
   transition: right 0.8s linear;
 }
 
-/* Penalties given so far: empty circles fill in, one per penalty. */
+/* Penalties given so far: half-circles sitting on the team line, filled one per penalty. */
 .dots {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 5px;
   display: flex;
   justify-content: space-between;
-  align-self: stretch;
-  margin-top: 6px;
+  pointer-events: none;
 
   i {
-    width: 9px;
-    height: 9px;
-    border: 1.5px solid currentColor;
-    border-radius: 50%;
-    opacity: 0.55;
+    width: 12px;
+    height: 6px;
+    border: 1.5px solid #9e9e9e;
+    border-bottom: 0;
+    border-radius: 6px 6px 0 0;
   }
 
   i.on {
-    background: currentColor;
-    opacity: 1;
+    border-color: var(--on, var(--color-text));
+    background: var(--on, var(--color-text));
   }
-}
 
-/* Fouled out: every circle filled. */
-.out .dots i.on {
-  border-color: var(--color-primary);
-  background: var(--color-primary);
+  &.yellow {
+    --on: #e6b800;
+  }
+
+  &.orange {
+    --on: #ff8a00;
+  }
+
+  &.red {
+    --on: #d32f2f;
+  }
 }
 
 /* The team's colour, with a grey edge so white tops still show. */

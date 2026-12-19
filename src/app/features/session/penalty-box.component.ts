@@ -36,7 +36,6 @@ import {
               [class.in]="!!p"
               [class.stand]="p && p.left <= stand"
               [class.holding]="!!p && holding() === p.id"
-              [class.out]="k.given >= max()"
             >
               <!-- Out: tap starts a penalty. In: tap adds another, hold lets them out early -->
               <button
@@ -71,16 +70,6 @@ import {
                     </span>
                   </span>
                 }
-                <!-- One circle per penalty allowed; filled for each one given -->
-                <span
-                  class="dots"
-                  data-testid="penalty-dots"
-                  [attr.aria-label]="k.given + ' of ' + max() + ' penalties'"
-                >
-                  @for (i of dots(); track i) {
-                    <i [class.on]="i < k.given"></i>
-                  }
-                </span>
               </button>
               @if (p) {
                 <button
@@ -94,6 +83,16 @@ import {
                 <!-- Fills while held; the skater is released when it's full -->
                 <span class="hold-fill"></span>
               }
+              <!-- One half-circle per penalty allowed, sitting on the team line; filled for each one given -->
+              <span
+                [class]="'dots ' + level(k.given)"
+                data-testid="penalty-dots"
+                [attr.aria-label]="k.given + ' of ' + max() + ' penalties'"
+              >
+                @for (i of dots(); track i) {
+                  <i [class.on]="i < k.given"></i>
+                }
+              </span>
               <span class="stripe" [style.background]="colour(g.team)"></span>
             </div>
           } @empty {
@@ -258,6 +257,18 @@ export class PenaltyBoxComponent implements OnDestroy {
   /** Penalties before fouling out, as the host has set it. */
   max = computed(() => this.session()?.maxPenalties ?? DEFAULT_MAX_PENALTIES);
   dots = computed(() => Array.from({ length: this.max() }, (_, i) => i));
+
+  /**
+   * Warning colour for a skater's record, counted back from the limit: two short is yellow,
+   * one short orange, at the limit red (5, 6 and 7 when the limit is 7).
+   */
+  level(given: number): string {
+    const max = this.max();
+    if (given >= max) return 'red';
+    if (given > 0 && given === max - 1) return 'orange';
+    if (given > 0 && given === max - 2) return 'yellow';
+    return '';
+  }
 
   /** The team's colour now: its top in an intrascrim (grey when off track), else its team colour. */
   colour(t: TeamKey): string {
