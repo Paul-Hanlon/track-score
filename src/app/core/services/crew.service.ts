@@ -134,7 +134,8 @@ export class CrewService {
       if (!this.amPenaltyTracker() && !this.canRunClock()) return;
       const s = this.session();
       for (const [id, p] of Object.entries(s?.penalties ?? {})) {
-        if (this.autoReleased.has(id) || penaltyLeft(p, s?.clock, now) > 0) continue;
+        // A queued timer waits for its skater, so their record still gets the penalty.
+        if (p.queued || this.autoReleased.has(id) || penaltyLeft(p, s?.clock, now) > 0) continue;
         this.autoReleased.add(id);
         void this.release(id).catch(() => this.autoReleased.delete(id));
       }
@@ -327,15 +328,20 @@ export class CrewService {
 
   // ---- Penalties ----
 
-  async startPenalty(team: TeamKey, player: string): Promise<void> {
+  /**
+   * The penalty timer: a skater has sat down, so their time starts now. It waits in this
+   * tracker's queue until they tap who it was.
+   */
+  async queuePenalty(): Promise<void> {
     const ref = this.ref();
     const uid = this.auth.uid();
     if (!ref || !uid) return;
     const c = this.clock();
     const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
     const p: Penalty = {
-      team,
-      player,
+      team: 'team1',
+      player: '',
+      queued: true,
       servedMs: 0,
       since: Date.now(),
       seq: c?.seq ?? 0,
@@ -343,7 +349,52 @@ export class CrewService {
       // Between jams with the clocks paused, a new penalty waits too.
       ...(this.penaltiesPaused() ? { paused: true } : {}),
     };
-    await updateDoc(ref, { [`penalties.${id}`]: p, ...this.tally(team, player, 1) });
+    await updateDoc(ref, { [`penalties.${id}`]: p });
+  }
+
+  /** My timers waiting for a skater, oldest first: the next tap takes the first. */
+  myQueue = computed(() => {
+    const uid = this.auth.uid();
+    return Object.entries(this.session()?.penalties ?? {})
+      .filter(([, p]) => p.queued && p.startedBy === uid)
+      .sort(([a, p], [b, q]) => p.since - q.since || a.localeCompare(b))
+      .map(([id, p]) => ({ id, ...p }));
+  });
+
+  /**
+   * Gives the oldest queued timer to this skater. Already in the box, it stacks onto their
+   * penalty (served back to back); otherwise the queued timer becomes theirs, time and all.
+   */
+  async assignPenalty(team: TeamKey, player: string): Promise<boolean> {
+    const ref = this.ref();
+    const next = this.myQueue()[0];
+    if (!ref || !next) return false;
+    const pens = this.session()?.penalties ?? {};
+    const inBox = Object.entries(pens).find(
+      ([, p]) => !p.queued && p.team === team && p.player === player,
+    );
+    if (inBox) {
+      const [id, p] = inBox;
+      await updateDoc(ref, {
+        [`penalties.${id}.count`]: (p.count ?? 1) + 1,
+        [`penalties.${next.id}`]: deleteField(),
+        ...this.tally(team, player, 1),
+      });
+    } else {
+      await updateDoc(ref, {
+        [`penalties.${next.id}.team`]: team,
+        [`penalties.${next.id}.player`]: player,
+        [`penalties.${next.id}.queued`]: deleteField(),
+        ...this.tally(team, player, 1),
+      });
+    }
+    return true;
+  }
+
+  /** A timer started by mistake: drop it from the queue. */
+  async dropQueued(id: string): Promise<void> {
+    const ref = this.ref();
+    if (ref) await updateDoc(ref, { [`penalties.${id}`]: deleteField() });
   }
 
   /** The update that counts (or, for a mistake, uncounts) one penalty on a skater's record. */
@@ -406,18 +457,6 @@ export class CrewService {
       });
     } catch (err) {
       console.warn('Penalty pause rejected', err);
-    }
-  }
-
-  /** Another penalty for a skater already in the box: they sit both, back to back. */
-  async addPenalty(id: string): Promise<void> {
-    const ref = this.ref();
-    const p = this.session()?.penalties?.[id];
-    if (ref && p) {
-      await updateDoc(ref, {
-        [`penalties.${id}.count`]: (p.count ?? 1) + 1,
-        ...this.tally(p.team, p.player, 1),
-      });
     }
   }
 

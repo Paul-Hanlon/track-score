@@ -84,12 +84,25 @@ test('crew: volunteers approved, jam timer runs the clock, penalties pause betwe
   await expect(pens.getByRole('button', { name: /Penalty box/ })).toHaveCount(0);
   await expect(pens.getByTestId('score-bar-team')).toHaveCount(2);
   await expect(pens.getByTestId('score-bar-jam')).toHaveText(['+0', '+0']);
+  // Tapping a skater alone doesn't start anything: the timer comes first
   await pens.getByRole('button', { name: '#12 Jane Smith', exact: true }).click();
+  await expect(pens.getByRole('status')).toContainText('Tap the timer first');
   const penalty = pens.getByTestId('penalty');
+  await expect(penalty).toHaveCount(0);
+  // Two skaters sit at once: two taps on the timer queue two penalties
+  const timerBtn = pens.getByTestId('penalty-timer');
+  await timerBtn.click();
+  await timerBtn.click();
+  await expect(pens.getByTestId('queue-count')).toHaveText('2');
+  await expect(pens.getByTestId('penalty-queue').locator('li')).toHaveCount(2);
+  // The first skater tapped takes the oldest timer
+  await pens.getByRole('button', { name: '#12 Jane Smith', exact: true }).click();
   await expect(penalty).toContainText('Jane Smith');
-  // A second penalty for the same skater: tap again and she sits both, back to back
+  await expect(pens.getByTestId('queue-count')).toHaveText('1');
+  // The second was hers too: she sits both, back to back
   await pens.getByRole('button', { name: '#12 Jane Smith', exact: true }).click();
   await expect(penalty.getByTestId('penalty-count')).toHaveText('×2');
+  await expect(pens.getByTestId('queue-count')).toHaveCount(0);
   // Her record fills a circle per penalty, out of the 7 allowed
   await expect(penalty.getByTestId('penalty-dots')).toHaveAttribute(
     'aria-label',
@@ -209,6 +222,7 @@ test('penalty box without a jam timer: one tracker per team, one pause for the w
   await expect(sam.getByRole('button', { name: /Nova Rush/ })).toHaveCount(0);
   await expect(pat.getByRole('button', { name: /pause penalty clocks/ })).toHaveCount(0);
 
+  await pat.getByTestId('penalty-timer').click();
   await pat.getByRole('button', { name: '#9 Nova Rush', exact: true }).click();
   const nova = pat.getByTestId('penalty');
   await expect(nova).toContainText('Nova Rush');
@@ -223,6 +237,9 @@ test('penalty box without a jam timer: one tracker per team, one pause for the w
   await expect(nova.locator('.left')).toHaveText(frozen!);
 
   // A penalty started between jams waits with the rest
+  await sam.getByTestId('penalty-timer').click();
+  // Sam's queue is his own: Pat's screen shows no waiting timer
+  await expect(pat.getByTestId('queue-count')).toHaveCount(0);
   await sam.getByRole('button', { name: '#12 Jane Smith', exact: true }).click();
   const jane = sam.getByTestId('penalty');
   await expect(jane).toContainText('Paused');

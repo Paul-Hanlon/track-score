@@ -1,0 +1,105 @@
+/* The penalty timer floats above the bottom row, on the right, with its queue beside it. */
+.timer-zone {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + var(--space-sm));
+  left: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: var(--space-sm);
+  pointer-events: none;
+
+  > * {
+    pointer-events: auto;
+  }
+}
+
+.timer {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  flex: none;
+  border: var(--stroke) solid var(--color-border-strong);
+  border-radius: 50%;
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.25);
+  cursor: pointer;
+
+  mat-icon {
+    width: 32px;
+    height: 32px;
+    font-size: 32px;
+  }
+}
+
+.badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 12px;
+  background: var(--color-primary);
+  color: #fff;
+  font-weight: 800;
+  font-size: 0.8125rem;
+  line-height: 24px;
+}
+
+.queue {
+  display: flex;
+  flex-wrap: wrap-reverse;
+  justify-content: flex-end;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    padding: 2px 2px 2px 10px;
+    font-family: var(--font-mono);
+    font-size: 0.875rem;
+    border: var(--stroke) solid var(--color-border-strong);
+    border-radius: var(--radius-chip);
+    background: var(--color-surface);
+  }
+
+  li.next {
+    background: var(--color-text);
+    color: var(--color-accent);
+  }
+
+  button {
+    display: grid;
+    place-items: center;
+    padding: 2px;
+    border: 0;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+
+    mat-icon {
+      width: 18px;
+      height: 18px;
+      font-size: 18px;
+    }
+  }
+}
+
+.nudge {
+  margin: 0;
+  padding: 6px 10px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  border-radius: var(--radius-sm);
+  background: var(--color-text);
+  color: #fff;
+}
+

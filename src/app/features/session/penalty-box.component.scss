@@ -1,3 +1,8 @@
+/* A timer is waiting: every skater is a target. */
+.skater.ready:not(.in) {
+  border-style: dashed;
+}
+
 /* Bottom row: team toggles, then the pause button taking the rest. */
 .dock {
   position: sticky;

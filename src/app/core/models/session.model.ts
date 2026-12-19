@@ -112,6 +112,11 @@ export interface Penalty {
   startedBy: string;
   /** Penalties stacked on this skater, served back to back (absent = 1). */
   count?: number;
+  /**
+   * Started from the penalty timer and waiting for its tracker (startedBy) to tap the skater.
+   * Its time runs like any penalty; `team` and `player` mean nothing until it's assigned.
+   */
+  queued?: boolean;
 }
 
 /**

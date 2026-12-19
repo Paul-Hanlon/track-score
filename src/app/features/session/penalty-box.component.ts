@@ -21,13 +21,13 @@ import {
 @Component({
   selector: 'app-penalty-box',
   imports: [MatIconModule, PenaltyAmendComponent],
-  styleUrl: './penalty-box.component.scss',
+  styleUrls: ['./penalty-box.component.scss', './penalty-timer.scss'],
   host: { '[class.page]': 'page()' },
   template: `
     @if (session(); as s) {
       <!-- Each skater is one box: tap to start their penalty, which then counts down in it -->
       @for (g of groups(); track g.team) {
-        <h3>{{ name(g.team) }} · tap to start · hold to release or amend</h3>
+        <h3>{{ name(g.team) }}</h3>
         <div class="players">
           @for (k of g.skaters; track k.label) {
             @let p = k.penalty;
@@ -36,6 +36,7 @@ import {
               [attr.data-testid]="p ? 'penalty' : 'skater'"
               [class.in]="!!p"
               [class.stand]="p && p.left <= stand"
+              [class.ready]="queue().length > 0"
               [class.holding]="holding() === (p ? p.id : amendKey(g.team, k.label))"
             >
               <!-- Out: tap starts a penalty, hold amends their record.
@@ -46,10 +47,10 @@ import {
                 [attr.aria-label]="k.label"
                 [attr.aria-description]="
                   p
-                    ? 'Tap for another penalty, hold to release early'
-                    : 'Tap to start a penalty, hold to amend their record'
+                    ? 'Tap to give them the next timer, hold to release early'
+                    : 'Tap to give them the next timer, hold to amend their record'
                 "
-                (click)="tapped(g.team, k.label, p?.id ?? null)"
+                (click)="tapped(g.team, k.label)"
                 (pointerdown)="p ? holdRelease(p.id) : holdAmend(g.team, k.label)"
                 (pointerup)="letGo()"
                 (pointerleave)="letGo()"
@@ -111,6 +112,41 @@ import {
 
       <!-- In thumb reach: which teams I track, and (no jam timer) the whole-box pause -->
       <div class="dock" [class.with-pause]="!crew.hasJamTimer() && total()">
+        <!-- The penalty timer: tap as the skater sits, then tap who it was. Taps queue up. -->
+        <div class="timer-zone">
+          @if (queue().length) {
+            <ol class="queue" data-testid="penalty-queue" aria-label="Timers waiting for a skater">
+              @for (q of queue(); track q.id; let first = $first) {
+                <li [class.next]="first">
+                  <span>{{ first ? 'Next' : '' }} {{ fmt(q.left) }}</span>
+                  <button
+                    type="button"
+                    (click)="crew.dropQueued(q.id)"
+                    [attr.aria-label]="'Drop timer ' + ($index + 1)"
+                  >
+                    <mat-icon>close</mat-icon>
+                  </button>
+                </li>
+              }
+            </ol>
+          } @else if (nudge()) {
+            <p class="nudge" role="status">Tap the timer first, then the skater</p>
+          }
+          <button
+            type="button"
+            class="timer"
+            data-testid="penalty-timer"
+            (click)="crew.queuePenalty()"
+            [attr.aria-label]="
+              'Start a penalty timer' + (queue().length ? ', ' + queue().length + ' waiting' : '')
+            "
+          >
+            <mat-icon>timer</mat-icon>
+            @if (queue().length) {
+              <span class="badge" data-testid="queue-count">{{ queue().length }}</span>
+            }
+          </button>
+        </div>
         <div class="watch" role="group" aria-label="Teams I track">
           @for (t of playing(); track t) {
             <button
@@ -176,12 +212,21 @@ export class PenaltyBoxComponent implements OnDestroy {
   box = computed(() => {
     const s = this.session();
     const now = this.crew.now();
-    return Object.entries(s?.penalties ?? {}).map(([id, p]) => ({
-      id,
-      ...p,
-      left: penaltyLeft(p, s?.clock, now),
-    }));
+    return Object.entries(s?.penalties ?? {})
+      .filter(([, p]) => !p.queued)
+      .map(([id, p]) => ({ id, ...p, left: penaltyLeft(p, s?.clock, now) }));
   });
+
+  /** My timers waiting for a skater, oldest (next to assign) first, with time left. */
+  queue = computed(() => {
+    const s = this.session();
+    const now = this.crew.now();
+    return this.crew.myQueue().map((q) => ({ ...q, left: penaltyLeft(q, s?.clock, now) }));
+  });
+
+  /** A skater tapped with no timer waiting: show how it works for a moment. */
+  nudge = signal(false);
+  private nudgeTimer: ReturnType<typeof setTimeout> | null = null;
 
   /** Everyone in the box, both teams: pausing is for the whole box. */
   total = computed(() => Object.keys(this.session()?.penalties ?? {}).length);
@@ -265,13 +310,18 @@ export class PenaltyBoxComponent implements OnDestroy {
     this.holding.set(null);
   }
 
-  tapped(team: TeamKey, label: string, id: string | null): void {
+  tapped(team: TeamKey, label: string): void {
     if (this.swallowClick) {
       this.swallowClick = false;
       return;
     }
-    if (id) void this.crew.addPenalty(id);
-    else void this.crew.startPenalty(team, label);
+    if (this.crew.myQueue().length) {
+      void this.crew.assignPenalty(team, label);
+      return;
+    }
+    this.nudge.set(true);
+    if (this.nudgeTimer) clearTimeout(this.nudgeTimer);
+    this.nudgeTimer = setTimeout(() => this.nudge.set(false), 2500);
   }
 
   ngOnDestroy(): void {
