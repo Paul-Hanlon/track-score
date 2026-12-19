@@ -90,10 +90,19 @@ test('crew: volunteers approved, jam timer runs the clock, penalties pause betwe
   // A second penalty for the same skater: tap again and she sits both, back to back
   await pens.getByRole('button', { name: '#12 Jane Smith', exact: true }).click();
   await expect(penalty.getByTestId('penalty-count')).toHaveText('×2');
+  // Her record fills a circle per penalty, out of the 7 allowed
+  await expect(penalty.getByTestId('penalty-dots')).toHaveAttribute(
+    'aria-label',
+    '2 of 7 penalties',
+  );
   await expect(penalty.locator('.left')).toContainText(/[01]:[0-9]{2}/);
   // ✕ takes one off again
   await pens.getByRole('button', { name: 'Cancel #12 Jane Smith' }).click();
   await expect(penalty.getByTestId('penalty-count')).toHaveCount(0);
+  await expect(penalty.getByTestId('penalty-dots')).toHaveAttribute(
+    'aria-label',
+    '1 of 7 penalties',
+  );
   await expect(penalty).toHaveCount(1);
 
   // Jam ended early: the jam number stays, the penalty clock stops
@@ -138,6 +147,10 @@ test('crew: volunteers approved, jam timer runs the clock, penalties pause betwe
   // The click at the end of the hold doesn't start a new penalty
   await pens.waitForTimeout(500);
   await expect(penalty).toHaveCount(0);
+  // Released, but the penalty stays on her record
+  await expect(
+    pens.getByTestId('skater').filter({ hasText: 'Jane Smith' }).getByTestId('penalty-dots'),
+  ).toHaveAttribute('aria-label', '1 of 7 penalties');
 });
 
 test('penalty box without a jam timer: one tracker per team, one pause for the whole box', async ({

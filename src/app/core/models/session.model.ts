@@ -52,6 +52,10 @@ export interface Session {
   clock?: JamClock;
   /** Players in the penalty box, keyed by a random id. */
   penalties?: Record<string, Penalty>;
+  /** Penalties given to each skater this game, by team then skater key (see penaltyKey). */
+  penaltyTally?: Partial<Record<TeamKey, Record<string, number>>>;
+  /** Penalties a skater may get before fouling out; set by the host (absent = 7). */
+  maxPenalties?: number;
 }
 
 export type CrewRole = 'scorer' | 'jamTimer' | 'penalties';

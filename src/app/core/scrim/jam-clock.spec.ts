@@ -5,6 +5,7 @@ import {
   clockView,
   newClock,
   pausePenalties,
+  penaltyKey,
   penaltyLeft,
   settle,
 } from './jam-clock';
@@ -150,6 +151,11 @@ describe('stacked penalties', () => {
     expect(penaltyLeft(p, undefined, 10_000)).toBe(20_000);
     expect(penaltyLeft({ ...p, count: 2 }, undefined, 10_000)).toBe(50_000);
     expect(penaltyLeft({ ...p, count: 2 }, undefined, 70_000)).toBe(0);
+  });
+
+  it('keys each skater safely for the penalty tally', () => {
+    expect(penaltyKey('#12 Jane Smith')).toBe('_12_Jane_Smith');
+    expect(penaltyKey('a.b/c')).toBe('a_b_c');
   });
 });
 

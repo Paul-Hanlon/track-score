@@ -159,6 +159,33 @@ h3 {
   transition: right 0.8s linear;
 }
 
+/* Penalties given so far: empty circles fill in, one per penalty. */
+.dots {
+  display: flex;
+  justify-content: space-between;
+  align-self: stretch;
+  margin-top: 6px;
+
+  i {
+    width: 9px;
+    height: 9px;
+    border: 1.5px solid currentColor;
+    border-radius: 50%;
+    opacity: 0.55;
+  }
+
+  i.on {
+    background: currentColor;
+    opacity: 1;
+  }
+}
+
+/* Fouled out: every circle filled. */
+.out .dots i.on {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+}
+
 /* The team's colour, with a grey edge so white tops still show. */
 .stripe {
   position: absolute;

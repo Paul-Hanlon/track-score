@@ -6,7 +6,12 @@ import { TeamKey } from '../../core/models/session.model';
 import { teamLabel } from '../../core/scrim/scrim-invite';
 import { scrimTops, topFor } from '../../core/scrim/scrim';
 import { TEAM_COLOURS } from './score-bar.component';
-import { PENALTY_STAND_MS, formatClock, penaltyLeft } from '../../core/scrim/jam-clock';
+import {
+  DEFAULT_MAX_PENALTIES,
+  PENALTY_STAND_MS,
+  formatClock,
+  penaltyLeft,
+} from '../../core/scrim/jam-clock';
 
 /**
  * The penalty tracker's screen: pick the playing team(s) you're watching, tap a skater to start
@@ -31,6 +36,7 @@ import { PENALTY_STAND_MS, formatClock, penaltyLeft } from '../../core/scrim/jam
               [class.in]="!!p"
               [class.stand]="p && p.left <= stand"
               [class.holding]="!!p && holding() === p.id"
+              [class.out]="k.given >= max()"
             >
               <!-- Out: tap starts a penalty. In: tap adds another, hold lets them out early -->
               <button
@@ -65,6 +71,16 @@ import { PENALTY_STAND_MS, formatClock, penaltyLeft } from '../../core/scrim/jam
                     </span>
                   </span>
                 }
+                <!-- One circle per penalty allowed; filled for each one given -->
+                <span
+                  class="dots"
+                  data-testid="penalty-dots"
+                  [attr.aria-label]="k.given + ' of ' + max() + ' penalties'"
+                >
+                  @for (i of dots(); track i) {
+                    <i [class.on]="i < k.given"></i>
+                  }
+                </span>
               </button>
               @if (p) {
                 <button
@@ -188,6 +204,7 @@ export class PenaltyBoxComponent implements OnDestroy {
         skaters: labels.map((label) => ({
           label,
           penalty: pens.find((p) => p.player === label) ?? null,
+          given: this.crew.penaltiesGiven(team, label),
         })),
       };
     });
@@ -237,6 +254,10 @@ export class PenaltyBoxComponent implements OnDestroy {
   ngOnDestroy(): void {
     this.letGo();
   }
+
+  /** Penalties before fouling out, as the host has set it. */
+  max = computed(() => this.session()?.maxPenalties ?? DEFAULT_MAX_PENALTIES);
+  dots = computed(() => Array.from({ length: this.max() }, (_, i) => i));
 
   /** The team's colour now: its top in an intrascrim (grey when off track), else its team colour. */
   colour(t: TeamKey): string {

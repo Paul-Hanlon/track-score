@@ -302,3 +302,11 @@ export function formatClock(ms: number): string {
   const s = total % 60;
   return `${m}:${s.toString().padStart(2, '0')}`;
 }
+
+/** Penalties before a skater fouls out, unless the host sets otherwise. */
+export const DEFAULT_MAX_PENALTIES = 7;
+
+/** A skater's key in the penalty tally: their label with anything but letters and digits as _. */
+export function penaltyKey(player: string): string {
+  return player.replace(/[^A-Za-z0-9]/g, '_') || '_';
+}

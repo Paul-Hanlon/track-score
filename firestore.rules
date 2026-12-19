@@ -79,12 +79,12 @@ service cloud.firestore {
             : ns.scores == scrim.scores);
     }
 
-    // Penalty trackers start and release penalty timers.
+    // Penalty trackers start and release penalty timers, and count each skater's penalties.
     function isPenaltyUpdate(req, res) {
       let uid = req.auth.uid;
       let data = res.data;
       return uid in data.get('crew', {}).get('penalties', [])
-        && req.resource.data.diff(data).affectedKeys().hasOnly(['penalties']);
+        && req.resource.data.diff(data).affectedKeys().hasOnly(['penalties', 'penaltyTally']);
     }
 
     function isJoinUpdate(req, res) {

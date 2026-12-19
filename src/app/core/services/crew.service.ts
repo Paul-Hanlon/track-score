@@ -5,6 +5,7 @@ import {
   arrayUnion,
   deleteField,
   doc,
+  increment,
   runTransaction,
   updateDoc,
 } from '@angular/fire/firestore';
@@ -18,6 +19,7 @@ import {
   clockView,
   newClock,
   pausePenalties,
+  penaltyKey,
   penaltyLeft,
   settle,
 } from '../scrim/jam-clock';
@@ -341,7 +343,23 @@ export class CrewService {
       // Between jams with the clocks paused, a new penalty waits too.
       ...(this.penaltiesPaused() ? { paused: true } : {}),
     };
-    await updateDoc(ref, { [`penalties.${id}`]: p });
+    await updateDoc(ref, { [`penalties.${id}`]: p, ...this.tally(team, player, 1) });
+  }
+
+  /** The update that counts (or, for a mistake, uncounts) one penalty on a skater's record. */
+  private tally(team: TeamKey, player: string, by: 1 | -1): Record<string, unknown> {
+    return { [`penaltyTally.${team}.${penaltyKey(player)}`]: increment(by) };
+  }
+
+  /** Host: how many penalties a skater may get before fouling out. */
+  async setMaxPenalties(n: number): Promise<void> {
+    const ref = this.ref();
+    if (ref) await updateDoc(ref, { maxPenalties: n });
+  }
+
+  /** Penalties given to a skater so far this game. */
+  penaltiesGiven(team: TeamKey, player: string): number {
+    return Math.max(0, this.session()?.penaltyTally?.[team]?.[penaltyKey(player)] ?? 0);
   }
 
   /**
@@ -381,7 +399,12 @@ export class CrewService {
   async addPenalty(id: string): Promise<void> {
     const ref = this.ref();
     const p = this.session()?.penalties?.[id];
-    if (ref && p) await updateDoc(ref, { [`penalties.${id}.count`]: (p.count ?? 1) + 1 });
+    if (ref && p) {
+      await updateDoc(ref, {
+        [`penalties.${id}.count`]: (p.count ?? 1) + 1,
+        ...this.tally(p.team, p.player, 1),
+      });
+    }
   }
 
   /** Takes one penalty off (a mistaken tap); the last one lets them out. */
@@ -389,8 +412,12 @@ export class CrewService {
     const ref = this.ref();
     const p = this.session()?.penalties?.[id];
     if (!ref || !p) return;
-    if ((p.count ?? 1) > 1) await updateDoc(ref, { [`penalties.${id}.count`]: (p.count ?? 1) - 1 });
-    else await this.release(id);
+    const undo = this.tally(p.team, p.player, -1);
+    if ((p.count ?? 1) > 1) {
+      await updateDoc(ref, { [`penalties.${id}.count`]: (p.count ?? 1) - 1, ...undo });
+    } else {
+      await updateDoc(ref, { [`penalties.${id}`]: deleteField(), ...undo });
+    }
   }
 
   async release(id: string): Promise<void> {

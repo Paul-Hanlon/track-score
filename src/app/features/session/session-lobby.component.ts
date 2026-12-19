@@ -13,6 +13,7 @@ import { SCRIM_TEAMS, keeperTeamOf, scrimHasScores, scrimTeamName } from '../../
 import { BrandHeaderComponent } from '../../shared/components/brand-header.component';
 import { CrewService } from '../../core/services/crew.service';
 import { RoleRequestsComponent } from './crew-bar.component';
+import { DEFAULT_MAX_PENALTIES } from '../../core/scrim/jam-clock';
 
 @Component({
   selector: 'app-session-lobby',
@@ -165,6 +166,25 @@ import { RoleRequestsComponent } from './crew-bar.component';
           </mat-list>
         </section>
 
+        @if (sessionService.isHost()) {
+          <section class="participants-card">
+            <div class="section-head">
+              <span class="kicker">Penalties</span>
+              <h2>Foul out</h2>
+            </div>
+            <label class="max-pens">
+              Penalties per skater
+              <select #maxPens (change)="crew.setMaxPenalties(+maxPens.value)">
+                @for (n of maxChoices; track n) {
+                  <option [value]="n" [selected]="n === (s.maxPenalties ?? defaultMax)">
+                    {{ n }}{{ n === defaultMax ? ' (default)' : '' }}
+                  </option>
+                }
+              </select>
+            </label>
+          </section>
+        }
+
         <div class="actions">
           <button type="button" class="pill pill-primary" (click)="goToScoreboard()">
             @if (!started()) {
@@ -237,6 +257,21 @@ import { RoleRequestsComponent } from './crew-bar.component';
       display: flex;
       flex-direction: column;
       gap: var(--space-md);
+    }
+
+    .max-pens {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-md);
+      font-weight: 600;
+
+      select {
+        padding: 8px;
+        font: inherit;
+        border: var(--stroke) solid var(--color-border-strong);
+        border-radius: var(--radius-sm);
+      }
     }
 
     .section-head {
@@ -349,6 +384,8 @@ export class SessionLobbyComponent implements OnInit, OnDestroy {
   });
 
   crew = inject(CrewService);
+  maxChoices = [3, 4, 5, 6, 7, 8, 9, 10];
+  defaultMax = DEFAULT_MAX_PENALTIES;
 
   isCrew(uid: string): boolean {
     const c = this.session()?.crew;
