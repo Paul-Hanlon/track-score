@@ -270,3 +270,48 @@ test('penalty box without a jam timer: one tracker per team, one pause for the w
   await expect(jane).not.toContainText('Paused');
   await expect(nova.locator('.left')).not.toHaveText(frozen!, { timeout: 3_000 });
 });
+
+test('penalties count down after the jam timer is removed', async ({ browser }) => {
+  test.setTimeout(90_000);
+  const host = await (await browser.newContext()).newPage();
+  await signInAnonymously(host, 'Host');
+  await host.getByRole('button', { name: /Start a scrim/ }).click();
+  await host.waitForURL('**/lobby');
+  const roomCode = (await host.locator('.room-code').textContent())!.trim();
+  await host.getByRole('button', { name: 'Edit Team 1', exact: true }).click();
+  const sheet = host.getByRole('dialog');
+  await sheet.getByLabel('Add players to Team 1').fill('12 Jane Smith');
+  await sheet.getByRole('button', { name: 'Add 1 player' }).click();
+  await sheet.getByRole('button', { name: 'Done' }).click();
+  await host.getByRole('button', { name: 'Start scrim' }).click();
+  await host.waitForURL(/\/session\/[^/]+$/);
+
+  const tina = await joinAndVolunteer(browser, roomCode, 'Tina Timer', 'Jam timer');
+  const pat = await joinAndVolunteer(browser, roomCode, 'Pat Pen', 'Penalty tracker');
+  await host.getByRole('button', { name: 'Volunteers (2)' }).click();
+  await host.getByRole('button', { name: 'Approve Tina Timer' }).click();
+  await host.getByRole('button', { name: 'Approve Pat Pen' }).click();
+  await host.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
+  await expect(tina.getByTestId('jam-timer-pad')).toBeVisible();
+
+  // The host takes Tina off the jam timer: the clock she was given stays in the room
+  await host.getByRole('button', { name: 'Lobby settings' }).click();
+  await host.waitForURL('**/lobby');
+  await host
+    .locator('mat-list-item', { hasText: 'Tina Timer' })
+    .getByRole('button', { name: 'Change role' })
+    .click();
+  await host.getByRole('menuitem', { name: /Spectator/ }).click();
+  await expect(tina.getByTestId('jam-timer-pad')).toHaveCount(0);
+
+  // With no jam timer, penalty time runs on its own
+  await expect(pat.getByRole('button', { name: /pause penalty clocks/ })).toHaveCount(0);
+  await pat.getByTestId('penalty-timer').click();
+  await pat.getByRole('button', { name: '#12 Jane Smith', exact: true }).click();
+  const jane = pat.getByTestId('penalty');
+  await expect(jane).toContainText('Jane Smith');
+  await expect(jane).not.toContainText('Paused');
+  const start = await jane.locator('.left').textContent();
+  await expect(jane.locator('.left')).not.toHaveText(start!, { timeout: 3_000 });
+  await expect(pat.getByRole('button', { name: /pause penalty clocks/ })).toBeVisible();
+});

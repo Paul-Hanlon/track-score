@@ -21,6 +21,7 @@ import {
   pausePenalties,
   penaltyKey,
   penaltyLeft,
+  PENALTY_MS,
   settle,
 } from '../scrim/jam-clock';
 import { jamKey, jamSeed, jamsPerTurn, scrimFormat } from '../scrim/scrim';
@@ -52,6 +53,21 @@ export class CrewService {
   hasJamTimer = computed(() => !!this.jamTimerUid());
 
   clock = computed(() => this.session()?.clock ?? null);
+  /**
+   * The clock penalty time follows: only while someone is appointed jam timer. A clock left
+   * behind after the jam timer is removed is never run, so penalties go by wall time instead.
+   */
+  penaltyClock = computed(() => (this.hasJamTimer() ? this.clock() : null));
+
+  /** Time left on a penalty, keeping the host's penalty length even with no jam timer. */
+  penaltyLeft(p: Penalty, now: number): number {
+    return penaltyLeft(
+      p,
+      this.penaltyClock() ?? undefined,
+      now,
+      this.clock()?.penaltyMs ?? PENALTY_MS,
+    );
+  }
   view = computed(() => {
     const c = this.clock();
     return c ? clockView(c, this.now()) : null;
@@ -135,7 +151,7 @@ export class CrewService {
       const s = this.session();
       for (const [id, p] of Object.entries(s?.penalties ?? {})) {
         // A queued timer waits for its skater, so their record still gets the penalty.
-        if (p.queued || this.autoReleased.has(id) || penaltyLeft(p, s?.clock, now) > 0) continue;
+        if (p.queued || this.autoReleased.has(id) || this.penaltyLeft(p, now) > 0) continue;
         this.autoReleased.add(id);
         void this.release(id).catch(() => this.autoReleased.delete(id));
       }
@@ -336,7 +352,7 @@ export class CrewService {
     const ref = this.ref();
     const uid = this.auth.uid();
     if (!ref || !uid) return;
-    const c = this.clock();
+    const c = this.penaltyClock();
     const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
     const p: Penalty = {
       team: 'team1',
@@ -433,7 +449,7 @@ export class CrewService {
    */
   penaltiesPaused = computed(() => {
     const s = this.session();
-    return !s?.clock && Object.values(s?.penalties ?? {}).some((p) => p.paused);
+    return !this.penaltyClock() && Object.values(s?.penalties ?? {}).some((p) => p.paused);
   });
 
   /**
@@ -447,7 +463,7 @@ export class CrewService {
       await runTransaction(this.firestore, async (tx) => {
         const snap = await tx.get(ref);
         const s = snap.data() as Session | undefined;
-        if (!s || s.clock || !s.penalties) return;
+        if (!s || (s.clock && s.crew?.jamTimer) || !s.penalties) return;
         const next = pausePenalties(s.penalties, pause, Date.now());
         const u: Record<string, unknown> = {};
         for (const [id, p] of Object.entries(next)) {

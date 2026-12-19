@@ -7,12 +7,7 @@ import { teamLabel } from '../../core/scrim/scrim-invite';
 import { scrimTops, topFor } from '../../core/scrim/scrim';
 import { TEAM_COLOURS } from './score-bar.component';
 import { PenaltyAmendComponent } from './penalty-amend.component';
-import {
-  DEFAULT_MAX_PENALTIES,
-  PENALTY_STAND_MS,
-  formatClock,
-  penaltyLeft,
-} from '../../core/scrim/jam-clock';
+import { DEFAULT_MAX_PENALTIES, PENALTY_STAND_MS, formatClock } from '../../core/scrim/jam-clock';
 
 /**
  * The penalty tracker's screen: pick the playing team(s) you're watching, tap a skater to start
@@ -226,14 +221,13 @@ export class PenaltyBoxComponent implements OnDestroy {
     const now = this.crew.now();
     return Object.entries(s?.penalties ?? {})
       .filter(([, p]) => !p.queued)
-      .map(([id, p]) => ({ id, ...p, left: penaltyLeft(p, s?.clock, now) }));
+      .map(([id, p]) => ({ id, ...p, left: this.crew.penaltyLeft(p, now) }));
   });
 
   /** My timers waiting for a skater, oldest (next to assign) first, with time left. */
   queue = computed(() => {
-    const s = this.session();
     const now = this.crew.now();
-    return this.crew.myQueue().map((q) => ({ ...q, left: penaltyLeft(q, s?.clock, now) }));
+    return this.crew.myQueue().map((q) => ({ ...q, left: this.crew.penaltyLeft(q, now) }));
   });
 
   /** The list of waiting timers, shown by holding the timer. */
