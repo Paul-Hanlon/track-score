@@ -67,12 +67,12 @@ service cloud.firestore {
         && newData.diff(data).affectedKeys().hasOnly(['clock', 'scrim', 'game', 'penalties'])
         && (scrim == null || timerScrimOk(scrim, newData.scrim))
         && (game == null
-            || newData.game.diff(game).affectedKeys().hasOnly(['currentJam', 'currentPeriod']));
+            || newData.game.diff(game).affectedKeys().hasOnly(['currentJam', 'currentPeriod', 'periodEndJams']));
     }
 
     function timerScrimOk(scrim, ns) {
       return ns.diff(scrim).affectedKeys()
-          .hasOnly(['currentJam', 'periodJam', 'currentPeriod', 'scores'])
+          .hasOnly(['currentJam', 'periodJam', 'currentPeriod', 'periodEndJams', 'scores'])
         && (scrim.get('format', 'periods') == 'jams'
             ? jamScoresOk(scrim.scores, ns.scores, ns.get('currentJam', 1),
                 scrim.get('jamsPerTurn', 1))

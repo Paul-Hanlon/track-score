@@ -2,6 +2,8 @@ import { Component, DestroyRef, computed, effect, inject, signal } from '@angula
 import { MatIconModule } from '@angular/material/icon';
 import { CrewService } from '../../core/services/crew.service';
 import { formatClock } from '../../core/scrim/jam-clock';
+import { periodKey, scrimFormat } from '../../core/scrim/scrim';
+import { SessionService } from '../../core/services/session.service';
 import { ClockSettingsComponent } from './clock-settings.component';
 
 type Tap = 'start' | 'lineup' | 'end' | 'resume' | 'pause' | 'restart30' | 'restart10';
@@ -31,7 +33,7 @@ type Tap = 'start' | 'lineup' | 'end' | 'resume' | 'pause' | 'restart30' | 'rest
                 type="button"
                 class="mini"
                 [disabled]="p.n <= 1"
-                (click)="crew.setPeriod(p.n - 1)"
+                (click)="askPeriod(p.n - 1)"
                 aria-label="Previous period"
               >
                 <mat-icon>chevron_left</mat-icon>
@@ -41,7 +43,7 @@ type Tap = 'start' | 'lineup' | 'end' | 'resume' | 'pause' | 'restart30' | 'rest
                 type="button"
                 class="mini"
                 [disabled]="p.n >= p.of"
-                (click)="crew.setPeriod(p.n + 1)"
+                (click)="askPeriod(p.n + 1)"
                 aria-label="Next period"
               >
                 <mat-icon>chevron_right</mat-icon>
@@ -59,6 +61,33 @@ type Tap = 'start' | 'lineup' | 'end' | 'resume' | 'pause' | 'restart30' | 'rest
             </button>
           }
         </div>
+
+        @if (periodMove(); as m) {
+          <!-- Friction: a period change resets the clock, so it takes a second, deliberate tap.
+               The jam controls below keep working while this is up. -->
+          <div
+            class="confirm"
+            role="alertdialog"
+            aria-labelledby="period-confirm-title"
+            data-testid="period-confirm"
+          >
+            <p id="period-confirm-title">
+              <strong>{{ m.back ? 'Back to' : 'On to' }} period {{ m.to }}?</strong>
+              {{ m.jam > 1 ? 'Returns to jam ' + m.jam + '.' : 'Starts at jam 1.' }}
+              @if (v.phase === 'jam') {
+                <em>Jam {{ crew.jamNumber() }} is still running and will be stopped.</em>
+              } @else {
+                The clock resets.
+              }
+            </p>
+            <div class="confirm-actions">
+              <button type="button" (click)="cancelPeriod()">Cancel</button>
+              <button type="button" class="yes" (click)="confirmPeriod(m.to)">
+                Go to P{{ m.to }}
+              </button>
+            </div>
+          </div>
+        }
 
         <span class="label" data-testid="clock-label">{{ crew.clockLabel() }}</span>
         <strong class="time" data-testid="clock-time">{{
@@ -134,6 +163,7 @@ type Tap = 'start' | 'lineup' | 'end' | 'resume' | 'pause' | 'restart30' | 'rest
 })
 export class JamTimerPadComponent {
   crew = inject(CrewService);
+  private sessions = inject(SessionService);
   settingsOpen = signal(false);
   fmt = formatClock;
 
@@ -168,8 +198,48 @@ export class JamTimerPadComponent {
     document.addEventListener('visibilitychange', this.onVisible);
     inject(DestroyRef).onDestroy(() => {
       document.removeEventListener('visibilitychange', this.onVisible);
+      if (this.pendingTimer) clearTimeout(this.pendingTimer);
       void this.wakeLock?.release().catch(() => undefined);
     });
+  }
+
+  /** The period the jam timer asked to move to, waiting for their confirming tap. */
+  pendingPeriod = signal<number | null>(null);
+  private pendingTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** What confirming would do: where it lands, and on which jam. */
+  periodMove = computed(() => {
+    const to = this.pendingPeriod();
+    const p = this.crew.periods();
+    const s = this.sessions.currentSession();
+    if (to === null || !p || !s) return null;
+    const ends = s.scrim ? s.scrim.periodEndJams : s.game?.periodEndJams;
+    const jams = !!s.scrim && scrimFormat(s.scrim) === 'jams';
+    return {
+      to,
+      back: to < p.n,
+      jam: jams ? this.crew.jamNumber() : (ends?.[periodKey(to)] ?? 1),
+    };
+  });
+
+  askPeriod(n: number): void {
+    this.buzz([25]);
+    this.pendingPeriod.set(n);
+    // Left alone, the question goes away again rather than lingering as a trap.
+    if (this.pendingTimer) clearTimeout(this.pendingTimer);
+    this.pendingTimer = setTimeout(() => this.cancelPeriod(), 8_000);
+  }
+
+  cancelPeriod(): void {
+    if (this.pendingTimer) clearTimeout(this.pendingTimer);
+    this.pendingTimer = null;
+    this.pendingPeriod.set(null);
+  }
+
+  confirmPeriod(n: number): void {
+    this.cancelPeriod();
+    this.buzz([25, 50, 25]);
+    void this.crew.setPeriod(n);
   }
 
   tap(t: Tap): void {

@@ -54,6 +54,59 @@
   }
 }
 
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+  border: 2px solid #ffd27a;
+  border-radius: var(--radius-md);
+  background: rgb(0 0 0 / 25%);
+
+  p {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.35;
+  }
+
+  strong {
+    display: block;
+    font-family: var(--font-display);
+    font-size: 1rem;
+  }
+
+  em {
+    display: block;
+    font-style: normal;
+    font-weight: 700;
+    color: #ffd27a;
+  }
+}
+
+.confirm-actions {
+  display: flex;
+  gap: var(--space-sm);
+
+  button {
+    flex: 1;
+    min-height: 44px;
+    border: 2px solid #fff;
+    border-radius: var(--radius-md);
+    background: transparent;
+    color: #fff;
+    font-family: var(--font-display);
+    font-weight: 700;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+
+  .yes {
+    background: #ffd27a;
+    border-color: #ffd27a;
+    color: var(--color-text);
+  }
+}
+
 .label {
   font-family: var(--font-mono);
   font-size: 0.8125rem;

@@ -41,6 +41,7 @@ import {
   scrimFormat,
   scrimHasScores,
   gameClock,
+  periodJamMove,
 } from '../scrim/scrim';
 
 @Injectable({ providedIn: 'root' })
@@ -410,14 +411,19 @@ export class SessionService {
     await updateDoc(doc(this.firestore, 'sessions', id), { 'game.periods': periods });
   }
 
-  /** Scrim: host moves to another period; its jam count starts at 1. */
+  /**
+   * Scrim: host moves to another period. A new period starts at jam 1; one already played
+   * returns to the jam it was left on.
+   */
   async setGamePeriod(n: number): Promise<void> {
     const id = this.sessionId();
     const game = this.currentSession()?.game;
     if (!id || !game || n < 1 || n > game.periods.length) return;
+    const m = periodJamMove(game.currentPeriod, game.currentJam, n, game.periodEndJams);
     await updateDoc(doc(this.firestore, 'sessions', id), {
       'game.currentPeriod': n,
-      'game.currentJam': 1,
+      'game.currentJam': m.jam,
+      'game.periodEndJams': m.ends,
     });
   }
 
@@ -442,11 +448,13 @@ export class SessionService {
     const id = this.sessionId();
     const scrim = this.currentSession()?.scrim;
     if (!id || !scrim || n < 1 || n > scrim.periods.length) return;
+    // The jam count starts again each period, or returns to where a played period was left.
+    const m = periodJamMove(scrim.currentPeriod, scrim.periodJam ?? 1, n, scrim.periodEndJams);
     await updateDoc(doc(this.firestore, 'sessions', id), {
       'scrim.currentPeriod': n,
       'scrim.phase': 'live',
-      // The jam count starts again each period.
-      'scrim.periodJam': 1,
+      'scrim.periodJam': m.jam,
+      'scrim.periodEndJams': m.ends,
     });
     this.analyticsService.trackScrimPeriod(n);
   }

@@ -1,4 +1,5 @@
 import { CrewBarComponent } from './crew-bar.component';
+import { CrewService } from '../../core/services/crew.service';
 import { SessionStatusComponent } from '../../shared/components/session-status.component';
 import {
   Component,
@@ -190,8 +191,13 @@ import { sessionTeams, teamBlockColours, teamLabel } from '../../core/scrim/scri
       <app-crew-bar />
       <div class="cta">
         <button type="button" class="pill pill-primary" (click)="toScoreboard()">
-          <mat-icon>scoreboard</mat-icon>
-          Go to scoreboard
+          @if (crew.amJamTimer()) {
+            <mat-icon>timer</mat-icon>
+            Go to Jam timer
+          } @else {
+            <mat-icon>scoreboard</mat-icon>
+            Go to scoreboard
+          }
         </button>
       </div>
     } @else {
@@ -455,6 +461,7 @@ export class ScrimRostersComponent implements OnInit, OnDestroy {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private sessionService = inject(SessionService);
+  crew = inject(CrewService);
 
   session = this.sessionService.currentSession;
   myTeam = this.sessionService.myScrimTeam;

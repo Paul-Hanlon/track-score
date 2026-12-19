@@ -174,6 +174,8 @@ export interface GameClock {
   currentPeriod: number;
   /** Jam within the current period, from 1. */
   currentJam: number;
+  /** The jam each period was left on, keyed `p1`..`pN`, so going back returns to it. */
+  periodEndJams?: Record<string, number>;
 }
 
 export interface Scrim {
@@ -187,6 +189,8 @@ export interface Scrim {
   currentJam?: number;
   /** Periods format: the jam being played within the current period, from 1 (a count only). */
   periodJam?: number;
+  /** Periods format: the jam each period was left on, keyed `p1`..`pN`, to return to it. */
+  periodEndJams?: Record<string, number>;
   /** Jams format: how many jams in a row the same two teams play before the next pair is up. */
   jamsPerTurn?: number;
   phase: ScrimPhase;

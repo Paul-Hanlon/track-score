@@ -24,7 +24,7 @@ import {
   PENALTY_MS,
   settle,
 } from '../scrim/jam-clock';
-import { jamKey, jamSeed, jamsPerTurn, scrimFormat } from '../scrim/scrim';
+import { jamKey, jamSeed, jamsPerTurn, periodJamMove, scrimFormat } from '../scrim/scrim';
 
 /**
  * Officials beyond scorers: the jam timer and penalty trackers, and the volunteer requests the
@@ -192,7 +192,7 @@ export class CrewService {
    */
   private async runClock(
     action: ClockAction | null,
-    extra?: (s: Session, c: JamClock) => Record<string, unknown>,
+    extra?: (s: Session, c: JamClock, advance: number) => Record<string, unknown>,
   ): Promise<void> {
     const ref = this.ref();
     if (!ref || this.persisting) return;
@@ -220,7 +220,7 @@ export class CrewService {
         const updates: Record<string, unknown> = {
           clock,
           ...this.advanceUpdates(s, advance),
-          ...(extra ? extra(s, clock) : {}),
+          ...(extra ? extra(s, clock, advance) : {}),
         };
         const pens = s.penalties ?? {};
         const reset = action?.type === 'reset';
@@ -249,7 +249,9 @@ export class CrewService {
 
   /**
    * Moves to another period (host, or the jam timer). The clock goes back to waiting for the
-   * first whistle and penalties are carried over, paused.
+   * first whistle and penalties are carried over, paused. A new period starts at jam 1; going
+   * back to one already played returns to the jam it was left on, so the next start moves on
+   * from there.
    */
   async setPeriod(n: number): Promise<void> {
     const s = this.session();
@@ -259,13 +261,32 @@ export class CrewService {
     }
     while (this.persisting) await new Promise((r) => setTimeout(r, 50));
     const jams = !!s.scrim && scrimFormat(s.scrim) === 'jams';
-    await this.runClock({ type: 'reset', keepUsed: jams }, (doc) => {
+    await this.runClock({ type: 'reset', keepUsed: jams }, (doc, clock, advance) => {
+      // Whether a jam got under way in the period being left (read before the reset).
+      const played = !!doc.clock?.used || advance > 0;
       if (doc.scrim) {
         if (n < 1 || n > doc.scrim.periods.length) return {};
-        return { 'scrim.currentPeriod': n, 'scrim.periodJam': 1 };
+        // The jams format counts jams across the whole scrim: nothing to remember.
+        if (jams) return { 'scrim.currentPeriod': n, 'scrim.periodJam': 1 };
+        const from = doc.scrim.currentPeriod;
+        const jam = (doc.scrim.periodJam ?? 1) + advance;
+        const m = periodJamMove(from, jam, n, doc.scrim.periodEndJams, played);
+        return {
+          'scrim.currentPeriod': n,
+          'scrim.periodJam': m.jam,
+          'scrim.periodEndJams': m.ends,
+          ...(m.resumed ? { clock: { ...clock, used: true } } : {}),
+        };
       }
       if (!doc.game || n < 1 || n > doc.game.periods.length) return {};
-      return { 'game.currentPeriod': n, 'game.currentJam': 1 };
+      const jam = doc.game.currentJam + advance;
+      const m = periodJamMove(doc.game.currentPeriod, jam, n, doc.game.periodEndJams, played);
+      return {
+        'game.currentPeriod': n,
+        'game.currentJam': m.jam,
+        'game.periodEndJams': m.ends,
+        ...(m.resumed ? { clock: { ...clock, used: true } } : {}),
+      };
     });
   }
 

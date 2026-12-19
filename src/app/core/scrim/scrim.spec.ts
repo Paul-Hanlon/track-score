@@ -10,6 +10,7 @@ import {
   createScrim,
   offTeam,
   periodKey,
+  periodJamMove,
   scoringPeriodsFor,
   currentMatchup,
   currentScoreKey,
@@ -464,5 +465,26 @@ describe('scrim (two teams) periods', () => {
     expect(fewer.currentPeriod).toBe(2);
     expect(fewer.currentJam).toBe(1);
     expect(gameClock(4, g).currentJam).toBe(5);
+  });
+});
+
+describe('periodJamMove', () => {
+  it('starts a new period on jam 1 and remembers where the last one was left', () => {
+    const r = periodJamMove(1, 14, 2, undefined);
+    expect(r).toEqual({ jam: 1, resumed: false, ends: { p1: 14 } });
+  });
+
+  it('going back returns to the jam the period ended on', () => {
+    const fwd = periodJamMove(1, 14, 2, undefined);
+    const back = periodJamMove(2, 3, 1, fwd.ends);
+    expect(back).toEqual({ jam: 14, resumed: true, ends: { p1: 14, p2: 3 } });
+    // ...and forward again picks period 2 back up too
+    expect(periodJamMove(1, 15, 2, back.ends).jam).toBe(3);
+  });
+
+  it('forgets a period no jam was played in', () => {
+    const r = periodJamMove(2, 1, 1, { p1: 9, p2: 4 }, false);
+    expect(r.ends).toEqual({ p1: 9 });
+    expect(periodJamMove(1, 9, 2, r.ends).jam).toBe(1);
   });
 });

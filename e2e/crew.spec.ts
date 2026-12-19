@@ -58,6 +58,10 @@ test('crew: volunteers approved, jam timer runs the clock, penalties pause betwe
   await host.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
 
   await expect(timer.getByTestId('jam-timer-pad')).toBeVisible();
+  // From the rosters, the jam timer's way back is to their jam timer
+  await timer.getByRole('button', { name: 'Team rosters' }).click();
+  await timer.getByRole('button', { name: 'Go to Jam timer' }).click();
+  await expect(timer.getByTestId('jam-timer-pad')).toBeVisible();
   // Clock settings: the jam timer sets jam and lineup lengths; penalty length is the host's
   await timer.getByRole('button', { name: 'Clock settings' }).click();
   const settings = timer.getByRole('dialog');
@@ -163,10 +167,35 @@ test('crew: volunteers approved, jam timer runs the clock, penalties pause betwe
   await expect(timer.getByTestId('clock-label')).toHaveText('Jam 2');
 
   // The jam timer moves the period; the clock waits for the first whistle of jam 1
+  // It takes a second tap: the first only asks, and warns the running jam will be stopped
   await timer.getByRole('button', { name: 'Next period' }).click();
+  const confirm = timer.getByTestId('period-confirm');
+  await expect(confirm).toContainText('On to period 2?');
+  await expect(confirm).toContainText('Jam 2 is still running');
+  await confirm.getByRole('button', { name: 'Cancel' }).click();
+  await expect(confirm).toHaveCount(0);
+  await expect(timer.getByTestId('clock-label')).toHaveText('Jam 2');
+
+  await timer.getByRole('button', { name: 'Next period' }).click();
+  await confirm.getByRole('button', { name: 'Go to P2' }).click();
   await expect(host.getByTestId('game-period')).toContainText('2');
   await expect(host.getByTestId('game-jam')).toHaveText('Jam 1');
   await expect(timer.getByTestId('clock-label')).toHaveText('Waiting for jam 1');
+
+  // Back to period 1 returns to the jam it ended on; the next start moves on from there
+  await timer.getByRole('button', { name: 'Previous period' }).click();
+  await expect(confirm).toContainText('Back to period 1?');
+  await expect(confirm).toContainText('Returns to jam 2');
+  await confirm.getByRole('button', { name: 'Go to P1' }).click();
+  await expect(host.getByTestId('game-period')).toContainText('1');
+  await expect(host.getByTestId('game-jam')).toHaveText('Jam 2');
+  await expect(timer.getByTestId('clock-label')).toHaveText('Waiting for jam 3');
+
+  // And on again: period 2 was never under way, so it starts fresh at jam 1
+  await timer.getByRole('button', { name: 'Next period' }).click();
+  await confirm.getByRole('button', { name: 'Go to P2' }).click();
+  await expect(host.getByTestId('game-period')).toContainText('2');
+  await expect(host.getByTestId('game-jam')).toHaveText('Jam 1');
 
   // A tap adds a penalty; holding lets her out early
   const jane = pens.getByRole('button', { name: '#12 Jane Smith', exact: true });

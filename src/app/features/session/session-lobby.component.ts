@@ -191,8 +191,13 @@ import { DEFAULT_MAX_PENALTIES } from '../../core/scrim/jam-clock';
               <mat-icon>sports</mat-icon>
               {{ s.scrim ? 'Start Intrascrim' : 'Start scrim' }}
             } @else {
-              <mat-icon>scoreboard</mat-icon>
-              Go to Scoreboard
+              @if (crew.amJamTimer()) {
+                <mat-icon>timer</mat-icon>
+                Go to Jam timer
+              } @else {
+                <mat-icon>scoreboard</mat-icon>
+                Go to Scoreboard
+              }
             }
           </button>
           <button type="button" class="pill pill-warn" (click)="closeSession()">

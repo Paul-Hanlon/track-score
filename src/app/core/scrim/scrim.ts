@@ -124,6 +124,25 @@ export function periodKey(n: number): string {
   return `p${n}`;
 }
 
+/**
+ * Moving from period `from` (on jam `jam`) to period `to`: remembers the jam `from` was left on
+ * and returns to the jam `to` was left on, or jam 1 if it hasn't been played. Pass
+ * `record: false` when `from` never got a jam under way, so coming back starts it fresh.
+ */
+export function periodJamMove(
+  from: number,
+  jam: number,
+  to: number,
+  ends: Record<string, number> | undefined,
+  record = true,
+): { jam: number; resumed: boolean; ends: Record<string, number> } {
+  const next = { ...(ends ?? {}) };
+  if (record) next[periodKey(from)] = jam;
+  else delete next[periodKey(from)];
+  const back = next[periodKey(to)];
+  return { jam: back ?? 1, resumed: back != null, ends: next };
+}
+
 export const MIN_SCRIM_PERIODS = 1;
 export const MAX_SCRIM_PERIODS = 12;
 export const DEFAULT_SCRIM_PERIODS: Record<ScrimFormat, number> = { periods: 6, jams: 2 };
@@ -250,6 +269,7 @@ export function gameClock(count: number = DEFAULT_GAME_PERIODS, previous?: GameC
     periods,
     currentPeriod,
     currentJam: currentPeriod === previous?.currentPeriod ? (previous?.currentJam ?? 1) : 1,
+    ...(previous?.periodEndJams ? { periodEndJams: previous.periodEndJams } : {}),
   };
 }
 
