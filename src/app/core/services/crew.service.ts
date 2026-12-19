@@ -357,6 +357,20 @@ export class CrewService {
     if (ref) await updateDoc(ref, { maxPenalties: n });
   }
 
+  /** Amend a skater's record by one (never below 0); nobody goes in or out of the box. */
+  async adjustPenalties(team: TeamKey, player: string, by: 1 | -1): Promise<void> {
+    const ref = this.ref();
+    if (!ref || (by < 0 && this.penaltiesGiven(team, player) <= 0)) return;
+    await updateDoc(ref, this.tally(team, player, by));
+  }
+
+  /** The wrong skater was picked: move one penalty from their record to the right one's. */
+  async movePenalty(team: TeamKey, from: string, to: string): Promise<void> {
+    const ref = this.ref();
+    if (!ref || from === to || this.penaltiesGiven(team, from) <= 0) return;
+    await updateDoc(ref, { ...this.tally(team, from, -1), ...this.tally(team, to, 1) });
+  }
+
   /** Penalties given to a skater so far this game. */
   penaltiesGiven(team: TeamKey, player: string): number {
     return Math.max(0, this.session()?.penaltyTally?.[team]?.[penaltyKey(player)] ?? 0);

@@ -151,6 +151,27 @@ test('crew: volunteers approved, jam timer runs the clock, penalties pause betwe
   await expect(
     pens.getByTestId('skater').filter({ hasText: 'Jane Smith' }).getByTestId('penalty-dots'),
   ).toHaveAttribute('aria-label', '1 of 7 penalties');
+
+  // Holding a skater who isn't in the box opens her record to amend it
+  const janeOut = pens.getByRole('button', { name: '#12 Jane Smith', exact: true });
+  const out = (await janeOut.boundingBox())!;
+  await pens.mouse.move(out.x + out.width / 2, out.y + out.height / 2);
+  await pens.mouse.down();
+  const amend = pens.getByRole('dialog', { name: 'Amend #12 Jane Smith' });
+  await expect(amend).toBeVisible({ timeout: 3_000 });
+  await pens.mouse.up();
+  await expect(amend.getByTestId('amend-count')).toHaveText('1');
+  await amend.getByRole('button', { name: 'One penalty more' }).click();
+  await expect(amend.getByTestId('amend-count')).toHaveText('2');
+  // Wrong skater: move one to Ruth
+  await amend.getByRole('button', { name: 'Move one penalty to #7 Ruth Less' }).click();
+  await expect(amend.getByTestId('amend-count')).toHaveText('1');
+  await amend.getByRole('button', { name: 'Done' }).click();
+  await expect(
+    pens.getByTestId('skater').filter({ hasText: 'Ruth Less' }).getByTestId('penalty-dots'),
+  ).toHaveAttribute('aria-label', '1 of 7 penalties');
+  // Amending put nobody in the box
+  await expect(penalty).toHaveCount(0);
 });
 
 test('penalty box without a jam timer: one tracker per team, one pause for the whole box', async ({

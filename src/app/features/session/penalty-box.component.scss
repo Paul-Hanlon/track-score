@@ -139,7 +139,11 @@ h3 {
   color: var(--color-text-muted);
 }
 
-.in .tap {
+.tap {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.skater .tap {
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;

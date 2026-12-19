@@ -6,6 +6,7 @@ import { TeamKey } from '../../core/models/session.model';
 import { teamLabel } from '../../core/scrim/scrim-invite';
 import { scrimTops, topFor } from '../../core/scrim/scrim';
 import { TEAM_COLOURS } from './score-bar.component';
+import { PenaltyAmendComponent } from './penalty-amend.component';
 import {
   DEFAULT_MAX_PENALTIES,
   PENALTY_STAND_MS,
@@ -19,14 +20,14 @@ import {
  */
 @Component({
   selector: 'app-penalty-box',
-  imports: [MatIconModule],
+  imports: [MatIconModule, PenaltyAmendComponent],
   styleUrl: './penalty-box.component.scss',
   host: { '[class.page]': 'page()' },
   template: `
     @if (session(); as s) {
       <!-- Each skater is one box: tap to start their penalty, which then counts down in it -->
       @for (g of groups(); track g.team) {
-        <h3>{{ name(g.team) }} · tap to start · hold to release</h3>
+        <h3>{{ name(g.team) }} · tap to start · hold to release or amend</h3>
         <div class="players">
           @for (k of g.skaters; track k.label) {
             @let p = k.penalty;
@@ -35,22 +36,25 @@ import {
               [attr.data-testid]="p ? 'penalty' : 'skater'"
               [class.in]="!!p"
               [class.stand]="p && p.left <= stand"
-              [class.holding]="!!p && holding() === p.id"
+              [class.holding]="holding() === (p ? p.id : amendKey(g.team, k.label))"
             >
-              <!-- Out: tap starts a penalty. In: tap adds another, hold lets them out early -->
+              <!-- Out: tap starts a penalty, hold amends their record.
+                   In: tap adds another, hold lets them out early. -->
               <button
                 type="button"
                 class="tap"
                 [attr.aria-label]="k.label"
                 [attr.aria-description]="
-                  p ? 'Tap for another penalty, hold to release early' : 'Tap to start a penalty'
+                  p
+                    ? 'Tap for another penalty, hold to release early'
+                    : 'Tap to start a penalty, hold to amend their record'
                 "
                 (click)="tapped(g.team, k.label, p?.id ?? null)"
-                (pointerdown)="p && hold(p.id)"
+                (pointerdown)="p ? holdRelease(p.id) : holdAmend(g.team, k.label)"
                 (pointerup)="letGo()"
                 (pointerleave)="letGo()"
                 (pointercancel)="letGo()"
-                (contextmenu)="p && $event.preventDefault()"
+                (contextmenu)="$event.preventDefault()"
               >
                 <span class="name">{{ k.label }}</span>
                 @if (p) {
@@ -80,8 +84,6 @@ import {
                 >
                   <mat-icon>close</mat-icon>
                 </button>
-                <!-- Fills while held; the skater is released when it's full -->
-                <span class="hold-fill"></span>
               }
               <!-- One half-circle per penalty allowed, sitting on the team line; filled for each one given -->
               <span
@@ -93,12 +95,18 @@ import {
                   <i [class.on]="i < k.given"></i>
                 }
               </span>
+              <!-- Fills while held: release (in the box) or amend (out) when full -->
+              <span class="hold-fill"></span>
               <span class="stripe" [style.background]="colour(g.team)"></span>
             </div>
           } @empty {
             <p class="hint">No roster for this team yet.</p>
           }
         </div>
+      }
+
+      @if (amending(); as a) {
+        <app-penalty-amend [team]="a.team" [player]="a.player" (closed)="amending.set(null)" />
       }
 
       <!-- In thumb reach: which teams I track, and (no jam timer) the whole-box pause -->
@@ -218,18 +226,34 @@ export class PenaltyBoxComponent implements OnDestroy {
   private swallowClick = false;
   private heldSince = 0;
 
+  /** The skater whose record is open for amending. */
+  amending = signal<{ team: TeamKey; player: string } | null>(null);
+
+  amendKey(team: TeamKey, player: string): string {
+    return `amend:${team}:${player}`;
+  }
+
   /** Early release only by holding, so a stray tap can't let someone out. */
-  hold(id: string): void {
+  holdRelease(id: string): void {
+    this.hold(id, () => void this.crew.release(id));
+  }
+
+  /** Holding a skater who isn't in the box opens their record to put a mistake right. */
+  holdAmend(team: TeamKey, player: string): void {
+    this.hold(this.amendKey(team, player), () => this.amending.set({ team, player }));
+  }
+
+  private hold(key: string, done: () => void): void {
     this.letGo();
     this.swallowClick = false;
     this.heldSince = Date.now();
-    this.holding.set(id);
+    this.holding.set(key);
     this.holdTimer = setTimeout(() => {
       this.holdTimer = null;
       this.holding.set(null);
       this.swallowClick = true;
       navigator.vibrate?.([40]);
-      void this.crew.release(id);
+      done();
     }, PenaltyBoxComponent.HOLD_MS);
   }
 
