@@ -147,9 +147,10 @@ import { CrewService } from '../../core/services/crew.service';
               }
             </div>
 
+            <!-- With a jam timer appointed, jams move on from their pad alone -->
             @if (
-              (sessionService.amScrimScoring() && !sessionService.hasJamTimer()) ||
-              sessionService.isHost()
+              (sessionService.amScrimScoring() || sessionService.isHost()) &&
+              !sessionService.hasJamTimer()
             ) {
               @if (isJams()) {
                 <app-scrim-jam-bar />
@@ -163,17 +164,22 @@ import { CrewService } from '../../core/services/crew.service';
             }
           }
 
-          @if (sessionService.isHost()) {
+          <!-- With a jam timer appointed the host keeps only Finish, on the last period -->
+          @if (
+            sessionService.isHost() && (!sessionService.hasJamTimer() || n >= scrim.periods.length)
+          ) {
             <div class="host-bar">
-              <button
-                type="button"
-                class="pill"
-                [disabled]="n <= 1"
-                (click)="goTo(n - 1)"
-                aria-label="Previous period"
-              >
-                <mat-icon>chevron_left</mat-icon>
-              </button>
+              @if (!sessionService.hasJamTimer()) {
+                <button
+                  type="button"
+                  class="pill"
+                  [disabled]="n <= 1"
+                  (click)="goTo(n - 1)"
+                  aria-label="Previous period"
+                >
+                  <mat-icon>chevron_left</mat-icon>
+                </button>
+              }
               @if (n < scrim.periods.length) {
                 @let next = scrim.periods[n];
                 <button type="button" class="pill pill-primary grow" (click)="goTo(n + 1)">

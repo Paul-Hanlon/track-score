@@ -389,9 +389,12 @@ export class SessionService {
   /** Once a jam timer is appointed, the jam number moves with their clock, not scorers' taps. */
   hasJamTimer = computed(() => !!this.currentSession()?.crew?.jamTimer);
 
-  /** Scrim: who may move the jam counter on: the host, and scorers when there's no jam timer. */
+  /**
+   * Scrim: who may move the jam counter on: the host and scorers, until a jam timer is
+   * appointed. From then the jam timer's phone alone moves jams and periods on.
+   */
   canCountGameJams = computed(
-    () => this.isHost() || (this.myTeams().length > 0 && !this.hasJamTimer()),
+    () => (this.isHost() || this.myTeams().length > 0) && !this.hasJamTimer(),
   );
 
   /** Scrim: host sets how many periods there are (keeping times already set). */

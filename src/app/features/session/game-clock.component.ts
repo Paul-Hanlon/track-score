@@ -103,7 +103,8 @@ export class GamePeriodBarComponent {
           (step)="sessionService.changeGameJam($event)"
         />
       }
-      @if (sessionService.isHost()) {
+      <!-- With a jam timer appointed, periods move on from their pad, not the host's -->
+      @if (sessionService.isHost() && !crew.hasJamTimer()) {
         <div class="host-bar">
           <button
             type="button"
