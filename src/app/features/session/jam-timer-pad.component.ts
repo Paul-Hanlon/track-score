@@ -4,6 +4,7 @@ import { CrewService } from '../../core/services/crew.service';
 import { formatClock } from '../../core/scrim/jam-clock';
 import { periodKey, scrimFormat } from '../../core/scrim/scrim';
 import { SessionService } from '../../core/services/session.service';
+import { ClockCue, ClockSoundService } from '../../core/services/clock-sound.service';
 import { ClockSettingsComponent } from './clock-settings.component';
 
 type Tap = 'start' | 'lineup' | 'end' | 'resume' | 'pause' | 'restart30' | 'restart10';
@@ -48,18 +49,34 @@ type Tap = 'start' | 'lineup' | 'end' | 'resume' | 'pause' | 'restart30' | 'rest
               >
                 <mat-icon>chevron_right</mat-icon>
               </button>
+              @if (periodTime(); as t) {
+                <span class="period-time" [class.over]="t.over" data-testid="period-time">{{
+                  t.text
+                }}</span>
+              }
             </div>
           }
-          @if (v.phase === 'idle') {
+          <div class="tools">
             <button
               type="button"
               class="mini"
-              (click)="settingsOpen.set(true)"
-              aria-label="Clock settings"
+              (click)="toggleSound()"
+              aria-label="Sound"
+              [attr.aria-pressed]="sound.enabled()"
             >
-              <mat-icon>tune</mat-icon>
+              <mat-icon>{{ sound.enabled() ? 'volume_up' : 'volume_off' }}</mat-icon>
             </button>
-          }
+            @if (v.phase === 'idle') {
+              <button
+                type="button"
+                class="mini"
+                (click)="settingsOpen.set(true)"
+                aria-label="Clock settings"
+              >
+                <mat-icon>tune</mat-icon>
+              </button>
+            }
+          </div>
         </div>
 
         @if (periodMove(); as m) {
@@ -86,6 +103,13 @@ type Tap = 'start' | 'lineup' | 'end' | 'resume' | 'pause' | 'restart30' | 'rest
                 Go to P{{ m.to }}
               </button>
             </div>
+          </div>
+        }
+
+        @if (crew.undoablePeriodMove(); as u) {
+          <div class="undo" role="status" data-testid="period-undo">
+            <span>Moved to period {{ u.to }}</span>
+            <button type="button" (click)="undoPeriod()"><mat-icon>undo</mat-icon> Undo</button>
           </div>
         }
 
@@ -120,37 +144,49 @@ type Tap = 'start' | 'lineup' | 'end' | 'resume' | 'pause' | 'restart30' | 'rest
           }
         </div>
 
-        @switch (v.phase) {
-          @case ('idle') {
-            <!-- A period starts with its lineup count; the jam then starts itself -->
-            <button
-              type="button"
-              class="primary go"
-              (click)="tap('lineup')"
-              [attr.aria-label]="'Start lineup for jam ' + crew.nextJam()"
-            >
-              <mat-icon>play_arrow</mat-icon> Start lineup
-            </button>
-          }
-          @case ('jam') {
-            <button type="button" class="primary stop" (click)="tap('end')">
-              <mat-icon>stop</mat-icon> End jam
-            </button>
-          }
-          @case ('lineup') {
-            <button type="button" class="primary" (click)="tap('pause')">
-              <mat-icon>pause</mat-icon> Pause lineup
-            </button>
-          }
-          @case ('paused') {
-            <button
-              type="button"
-              class="primary"
-              (click)="tap('restart30')"
-              aria-label="Restart lineup from 0:30"
-            >
-              <mat-icon>replay</mat-icon> Restart 0:30
-            </button>
+        @if (nextPeriodReady(); as n) {
+          <!-- The period's time is up: the next thing to do is move on (Undo covers a slip). -->
+          <button
+            type="button"
+            class="primary go"
+            (click)="startPeriod(n)"
+            [attr.aria-label]="'Start period ' + n"
+          >
+            <mat-icon>skip_next</mat-icon> Start period {{ n }}
+          </button>
+        } @else {
+          @switch (v.phase) {
+            @case ('idle') {
+              <!-- A period starts with its lineup count; the jam then starts itself -->
+              <button
+                type="button"
+                class="primary go"
+                (click)="tap('lineup')"
+                [attr.aria-label]="'Start lineup for jam ' + crew.nextJam()"
+              >
+                <mat-icon>play_arrow</mat-icon> Start lineup
+              </button>
+            }
+            @case ('jam') {
+              <button type="button" class="primary stop" (click)="tap('end')">
+                <mat-icon>stop</mat-icon> End jam
+              </button>
+            }
+            @case ('lineup') {
+              <button type="button" class="primary" (click)="tap('pause')">
+                <mat-icon>pause</mat-icon> Pause lineup
+              </button>
+            }
+            @case ('paused') {
+              <button
+                type="button"
+                class="primary"
+                (click)="tap('restart30')"
+                aria-label="Restart lineup from 0:30"
+              >
+                <mat-icon>replay</mat-icon> Restart 0:30
+              </button>
+            }
           }
         }
       </section>
@@ -163,6 +199,7 @@ type Tap = 'start' | 'lineup' | 'end' | 'resume' | 'pause' | 'restart30' | 'rest
 })
 export class JamTimerPadComponent {
   crew = inject(CrewService);
+  sound = inject(ClockSoundService);
   private sessions = inject(SessionService);
   settingsOpen = signal(false);
   fmt = formatClock;
@@ -172,10 +209,14 @@ export class JamTimerPadComponent {
     if (document.visibilityState === 'visible') void this.keepAwake();
   };
 
-  /** 'warning' for the lineup's last 5 s, 'out' when jam time ran out, else the phase. */
+  /**
+   * 'over' once the period's time is up (outside a jam), 'warning' for the lineup's last 5 s,
+   * 'ended' for a jam ended by a tap, else the phase.
+   */
   private moment = computed(() => {
     const v = this.crew.view();
     if (!v) return null;
+    if (this.crew.periodOver() && v.phase !== 'jam') return 'over';
     if (v.warning) return 'warning';
     // Ended by a tap (can still go back) vs. time ran out.
     if (v.phase === 'lineup' && v.canResume) return 'ended';
@@ -187,10 +228,25 @@ export class JamTimerPadComponent {
     effect(() => {
       const m = this.moment();
       if (!this.crew.amJamTimer()) return;
-      if (m === 'warning' && last !== 'warning') this.buzz([200, 100, 200]);
+      if (m === 'warning' && last !== 'warning') this.cue('warning', [200, 100, 200]);
       // Jam time ran out on its own (not ended by a tap): the clock went straight to lineup.
-      if (m === 'lineup' && last === 'jam') this.buzz([400]);
+      if (m === 'lineup' && last === 'jam') this.cue('timeout', [400]);
+      if (m === 'over' && last !== 'over' && last !== null) {
+        this.cue('periodOver', [300, 100, 300, 100, 600]);
+      }
       last = m;
+    });
+    // Period time is up: hold the lineup so the next jam doesn't start itself. Once per period,
+    // so the jam timer can still run another jam if the schedule is loose.
+    const held = new Set<number>();
+    effect(() => {
+      const v = this.crew.view();
+      const p = this.crew.periods();
+      if (!this.crew.amJamTimer() || !this.crew.periodOver() || !v || !p) return;
+      if (v.phase === 'lineup' && !held.has(p.n)) {
+        held.add(p.n);
+        void this.crew.clockAction({ type: 'pause' });
+      }
     });
     effect(() => {
       if (this.crew.amJamTimer()) void this.keepAwake();
@@ -222,8 +278,45 @@ export class JamTimerPadComponent {
     };
   });
 
+  /** The period's scheduled time, next to its number: when it starts, time left, or over. */
+  periodTime = computed(() => {
+    const w = this.crew.periodWindow();
+    if (!w) return null;
+    const now = this.crew.now();
+    if (now < w.start) {
+      const d = new Date(w.start);
+      const hhmm = `${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`;
+      return { text: `starts ${hhmm}`, over: false };
+    }
+    if (now < w.end) return { text: `${formatClock(w.end - now)} left`, over: false };
+    return { text: 'time up', over: true };
+  });
+
+  /** With the period's time up and no jam on: the period to move on to (null on the last). */
+  nextPeriodReady = computed(() => {
+    const v = this.crew.view();
+    const p = this.crew.periods();
+    if (!v || !p || !this.crew.periodOver() || v.phase === 'jam' || p.n >= p.of) return null;
+    return p.n + 1;
+  });
+
+  startPeriod(n: number): void {
+    this.cancelPeriod();
+    this.cue(null, [25, 50, 25]);
+    void this.crew.setPeriod(n);
+  }
+
+  undoPeriod(): void {
+    this.cue(null, [25]);
+    void this.crew.undoPeriodMove();
+  }
+
+  toggleSound(): void {
+    this.sound.toggle();
+  }
+
   askPeriod(n: number): void {
-    this.buzz([25]);
+    this.cue(null, [25]);
     this.pendingPeriod.set(n);
     // Left alone, the question goes away again rather than lingering as a trap.
     if (this.pendingTimer) clearTimeout(this.pendingTimer);
@@ -238,12 +331,12 @@ export class JamTimerPadComponent {
 
   confirmPeriod(n: number): void {
     this.cancelPeriod();
-    this.buzz([25, 50, 25]);
+    this.cue(null, [25, 50, 25]);
     void this.crew.setPeriod(n);
   }
 
   tap(t: Tap): void {
-    this.buzz([25]);
+    this.cue(null, [25]);
     if (t === 'restart30' || t === 'restart10') {
       void this.crew.clockAction({ type: 'restart', fromMs: t === 'restart30' ? 30_000 : 10_000 });
     } else {
@@ -251,9 +344,15 @@ export class JamTimerPadComponent {
     }
   }
 
-  private buzz(pattern: number[]): void {
+  /**
+   * A buzz, and a beep when there's a cue to sound. Taps pass no cue: they only buzz, and wake
+   * the audio up (browsers allow sound only after a tap) so the clock's own cues can play.
+   */
+  private cue(cue: ClockCue | null, pattern: number[]): void {
     // Android buzzes; iPhone browsers have no vibration, so this does nothing there.
     navigator.vibrate?.(pattern);
+    if (cue) this.sound.play(cue);
+    else this.sound.unlock();
   }
 
   /** Stop the screen going to sleep mid-jam (needs a recent browser; ignored otherwise). */

@@ -11,6 +11,7 @@ import {
   offTeam,
   periodKey,
   periodJamMove,
+  periodWindow,
   scoringPeriodsFor,
   currentMatchup,
   currentScoreKey,
@@ -486,5 +487,27 @@ describe('periodJamMove', () => {
     const r = periodJamMove(2, 1, 1, { p1: 9, p2: 4 }, false);
     expect(r.ends).toEqual({ p1: 9 });
     expect(periodJamMove(1, 9, 2, r.ends).jam).toBe(1);
+  });
+});
+
+describe('periodWindow', () => {
+  const at = (h: number, m: number) => new Date(2026, 11, 20, h, m).getTime();
+
+  it('is the scheduled first whistle and end, today', () => {
+    expect(periodWindow({ start: '11:40', minutes: 30 }, at(11, 50))).toEqual({
+      start: at(11, 40),
+      end: at(12, 10),
+    });
+  });
+
+  it('takes a start late in the evening as yesterday after midnight', () => {
+    const w = periodWindow({ start: '23:50', minutes: 30 }, at(0, 5))!;
+    expect(w.end).toBe(at(0, 20));
+  });
+
+  it('is null without a time or length', () => {
+    expect(periodWindow({ minutes: 30 }, at(12, 0))).toBeNull();
+    expect(periodWindow({ start: '11:40' }, at(12, 0))).toBeNull();
+    expect(periodWindow(undefined, at(12, 0))).toBeNull();
   });
 });

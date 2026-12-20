@@ -24,7 +24,29 @@ import {
   PENALTY_MS,
   settle,
 } from '../scrim/jam-clock';
-import { jamKey, jamSeed, jamsPerTurn, periodJamMove, scrimFormat } from '../scrim/scrim';
+import {
+  jamKey,
+  jamSeed,
+  jamsPerTurn,
+  periodJamMove,
+  periodWindow,
+  scrimFormat,
+} from '../scrim/scrim';
+
+/** What a period change replaced, so the jam timer can take it back for a few seconds. */
+interface PeriodUndo {
+  /** The period moved to. */
+  to: number;
+  /** When the move was made (this phone's clock). */
+  at: number;
+  clock: JamClock;
+  penalties: Record<string, Penalty>;
+  /** The period and jam fields as they were (deleteField() for ones that were absent). */
+  fields: Record<string, unknown>;
+}
+
+/** How long Undo stays on offer after a period change. */
+export const PERIOD_UNDO_MS = 10_000;
 
 /**
  * Officials beyond scorers: the jam timer and penalty trackers, and the volunteer requests the
@@ -94,10 +116,32 @@ export class CrewService {
     return null;
   });
 
+  /** The period on now's scheduled first whistle and end (null without times set). */
+  periodWindow = computed(() => {
+    const s = this.session();
+    const p = this.periods();
+    if (!s || !p) return null;
+    const period = s.scrim ? s.scrim.periods[p.n - 1] : s.game?.periods[p.n - 1];
+    return periodWindow(period, this.now());
+  });
+
+  /**
+   * The period's scheduled time has run out and it has had a jam: no more jams should start.
+   * (A period that is running late but hasn't had its first jam yet isn't over.)
+   */
+  periodOver = computed(() => {
+    const w = this.periodWindow();
+    return !!w && this.now() >= w.end && this.clock()?.jamStart != null;
+  });
+
   /** What the clock is doing, in words. */
   clockLabel = computed(() => {
     const v = this.view();
     const n = this.jamNumber();
+    const p = this.periods();
+    if (this.periodOver() && v && v.phase !== 'jam') {
+      return p && p.n >= p.of ? 'Final period over' : `Period ${p?.n ?? ''} over`.trim();
+    }
     switch (v?.phase) {
       case 'jam':
         return `Jam ${n}`;
@@ -110,7 +154,10 @@ export class CrewService {
       case 'paused':
         return 'Lineup paused';
       default:
-        return `Waiting for jam ${this.nextJam()}`;
+        // Back in a period already played: say where it was left.
+        return this.clock()?.used
+          ? `Jam ${n} over · jam ${this.nextJam()} next`
+          : `Waiting for jam ${this.nextJam()}`;
     }
   });
 
@@ -261,7 +308,10 @@ export class CrewService {
     }
     while (this.persisting) await new Promise((r) => setTimeout(r, 50));
     const jams = !!s.scrim && scrimFormat(s.scrim) === 'jams';
+    let undo: PeriodUndo | null = null;
     await this.runClock({ type: 'reset', keepUsed: jams }, (doc, clock, advance) => {
+      // Rerun on each transaction attempt: keep only what the committed one replaced.
+      undo = this.undoFor(doc, n);
       // Whether a jam got under way in the period being left (read before the reset).
       const played = !!doc.clock?.used || advance > 0;
       if (doc.scrim) {
@@ -288,6 +338,78 @@ export class CrewService {
         ...(m.resumed ? { clock: { ...clock, used: true } } : {}),
       };
     });
+    if (undo) this.periodUndo.set(undo);
+  }
+
+  /** The last period change, while it can still be taken back. */
+  private periodUndo = signal<PeriodUndo | null>(null);
+  undoablePeriodMove = computed(() => {
+    const u = this.periodUndo();
+    return u && this.now() - u.at < PERIOD_UNDO_MS ? { to: u.to } : null;
+  });
+
+  private undoFor(doc: Session, to: number): PeriodUndo | null {
+    const del = deleteField();
+    let fields: Record<string, unknown>;
+    if (doc.scrim) {
+      if (to < 1 || to > doc.scrim.periods.length) return null;
+      fields = {
+        'scrim.currentPeriod': doc.scrim.currentPeriod,
+        'scrim.periodJam': doc.scrim.periodJam ?? del,
+        'scrim.periodEndJams': doc.scrim.periodEndJams ?? del,
+        ...(doc.scrim.currentJam != null ? { 'scrim.currentJam': doc.scrim.currentJam } : {}),
+      };
+    } else if (doc.game) {
+      if (to < 1 || to > doc.game.periods.length) return null;
+      fields = {
+        'game.currentPeriod': doc.game.currentPeriod,
+        'game.currentJam': doc.game.currentJam,
+        'game.periodEndJams': doc.game.periodEndJams ?? del,
+      };
+    } else return null;
+    return {
+      to,
+      at: Date.now(),
+      clock: doc.clock ?? newClock(),
+      penalties: doc.penalties ?? {},
+      fields,
+    };
+  }
+
+  /**
+   * Takes the last period change back: the period, its jam and the clock as they were. The
+   * clock's times are wall times, so a jam that was running carries on as if never stopped, and
+   * penalties pick up their time from before. Does nothing once the new period has got going.
+   */
+  async undoPeriodMove(): Promise<void> {
+    const u = this.periodUndo();
+    const ref = this.ref();
+    this.periodUndo.set(null);
+    if (!u || !ref) return;
+    while (this.persisting) await new Promise((r) => setTimeout(r, 50));
+    this.persisting = true;
+    try {
+      await runTransaction(this.firestore, async (tx) => {
+        const snap = await tx.get(ref);
+        if (!snap.exists()) return;
+        const s = snap.data() as Session;
+        const cur = s.scrim ? s.scrim.currentPeriod : s.game?.currentPeriod;
+        if (cur !== u.to || s.clock?.phase !== 'idle') return;
+        // Penalties carried over by the move get their time back; ones added since stay.
+        const penalties: Record<string, Penalty> = {};
+        for (const [id, p] of Object.entries(s.penalties ?? {})) {
+          const b = u.penalties[id];
+          penalties[id] = b
+            ? { ...p, servedMs: b.servedMs, since: b.since, seq: b.seq, paused: !!b.paused }
+            : p;
+        }
+        tx.update(ref, { ...u.fields, clock: u.clock, penalties });
+      });
+    } catch (err) {
+      console.warn('Undo rejected', err);
+    } finally {
+      this.persisting = false;
+    }
   }
 
   // ---- Volunteering ----

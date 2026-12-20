@@ -1,5 +1,11 @@
 import { test, expect, Browser, Page } from '@playwright/test';
-import { clearEmulators, signInAnonymously } from './helpers';
+import {
+  clearEmulators,
+  clockTime,
+  sessionIdOf,
+  setGamePeriods,
+  signInAnonymously,
+} from './helpers';
 
 test.beforeEach(async () => {
   await clearEmulators();
@@ -42,6 +48,8 @@ test('crew: volunteers approved, jam timer runs the clock, penalties pause betwe
   await sheet.getByRole('button', { name: 'Done' }).click();
   await host.getByRole('button', { name: 'Start scrim' }).click();
   await host.waitForURL(/\/session\/[^/]+$/);
+  // No scheduled times, so the period never runs out mid-test whatever the time of day
+  await setGamePeriods(sessionIdOf(host), [{ minutes: 30 }, { minutes: 30 }]);
 
   const timer = await joinAndVolunteer(browser, roomCode, 'Tina Timer', 'Jam timer');
   const pens = await joinAndVolunteer(browser, roomCode, 'Pat Pen', 'Penalty tracker');
@@ -189,7 +197,7 @@ test('crew: volunteers approved, jam timer runs the clock, penalties pause betwe
   await confirm.getByRole('button', { name: 'Go to P1' }).click();
   await expect(host.getByTestId('game-period')).toContainText('1');
   await expect(host.getByTestId('game-jam')).toHaveText('Jam 2');
-  await expect(timer.getByTestId('clock-label')).toHaveText('Waiting for jam 3');
+  await expect(timer.getByTestId('clock-label')).toHaveText('Jam 2 over · jam 3 next');
 
   // And on again: period 2 was never under way, so it starts fresh at jam 1
   await timer.getByRole('button', { name: 'Next period' }).click();
@@ -367,4 +375,74 @@ test('penalties count down after the jam timer is removed', async ({ browser }) 
   const start = await jane.locator('.left').textContent();
   await expect(jane.locator('.left')).not.toHaveText(start!, { timeout: 3_000 });
   await expect(pat.getByRole('button', { name: /pause penalty clocks/ })).toBeVisible();
+});
+
+test('jam timer: period time left, undo a period change, period over moves on', async ({
+  browser,
+}) => {
+  test.setTimeout(90_000);
+  const host = await (await browser.newContext()).newPage();
+  await signInAnonymously(host, 'Host');
+  await host.getByRole('button', { name: /Start a scrim/ }).click();
+  await host.waitForURL('**/lobby');
+  const roomCode = (await host.locator('.room-code').textContent())!.trim();
+  await host.getByRole('button', { name: 'Start scrim' }).click();
+  await host.waitForURL(/\/session\/[^/]+$/);
+  const id = sessionIdOf(host);
+  // Period 1 started 5 minutes ago and runs an hour; period 2 is later
+  const p2 = { start: clockTime(70), minutes: 30 };
+  await setGamePeriods(id, [{ start: clockTime(-5), minutes: 60 }, p2]);
+
+  const timer = await joinAndVolunteer(browser, roomCode, 'Tina Timer', 'Jam timer');
+  await host.getByRole('button', { name: 'Volunteers (1)' }).click();
+  await host.getByRole('button', { name: 'Approve Tina Timer' }).click();
+  await host.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
+  await expect(timer.getByTestId('jam-timer-pad')).toBeVisible();
+
+  // Time left in the period shows next to its number
+  await expect(timer.getByTestId('period-time')).toHaveText(/^5\d:\d\d left$/);
+  // Sound is on by default and can be switched off (kept on this phone)
+  const sound = timer.getByRole('button', { name: 'Sound' });
+  await expect(sound).toHaveAttribute('aria-pressed', 'true');
+  await sound.click();
+  await expect(sound).toHaveAttribute('aria-pressed', 'false');
+  await timer.reload();
+  await expect(timer.getByRole('button', { name: 'Sound' })).toHaveAttribute(
+    'aria-pressed',
+    'false',
+  );
+
+  // Jam 1, ended early
+  await timer.getByRole('button', { name: 'Start lineup for jam 1' }).click();
+  await timer.getByRole('button', { name: 'Start jam 1 now' }).click();
+  await expect(timer.getByTestId('clock-label')).toHaveText('Jam 1');
+  await timer.getByRole('button', { name: 'End jam' }).click();
+  await expect(timer.getByTestId('clock-label')).toHaveText('Lineup · jam 1 over');
+
+  // On to period 2 by mistake: Undo puts the period and the lineup back as they were
+  await timer.getByRole('button', { name: 'Next period' }).click();
+  await timer.getByTestId('period-confirm').getByRole('button', { name: 'Go to P2' }).click();
+  await expect(host.getByTestId('game-period')).toContainText('2');
+  await expect(timer.getByTestId('period-time')).toHaveText(`starts ${p2.start}`);
+  const undo = timer.getByTestId('period-undo');
+  await expect(undo).toContainText('Moved to period 2');
+  await undo.getByRole('button', { name: 'Undo' }).click();
+  await expect(host.getByTestId('game-period')).toContainText('1');
+  await expect(timer.getByTestId('clock-label')).toHaveText('Lineup · jam 1 over');
+  await expect(timer.getByRole('button', { name: 'Back into jam 1' })).toBeVisible();
+  await expect(undo).toHaveCount(0);
+
+  // Period 1's time runs out: the lineup holds, and the big button moves on to period 2
+  await setGamePeriods(id, [{ start: clockTime(-90), minutes: 60 }, p2]);
+  await expect(timer.getByTestId('period-time')).toHaveText('time up');
+  await expect(timer.getByTestId('clock-label')).toHaveText('Period 1 over');
+  await expect(host.getByTestId('clock-label')).toHaveText('Period 1 over');
+  // Held: jam 2 doesn't start itself
+  await timer.waitForTimeout(1_000);
+  await expect(host.getByTestId('game-jam')).toHaveText('Jam 1');
+  await timer.getByRole('button', { name: 'Start period 2' }).click();
+  await expect(host.getByTestId('game-period')).toContainText('2');
+  await expect(host.getByTestId('game-jam')).toHaveText('Jam 1');
+  await expect(timer.getByTestId('clock-label')).toHaveText('Waiting for jam 1');
+  await expect(timer.getByTestId('period-undo')).toContainText('Moved to period 2');
 });

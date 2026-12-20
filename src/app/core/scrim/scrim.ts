@@ -323,6 +323,24 @@ export function isValidTime(value: string): boolean {
   return TIME_RE.test(value);
 }
 
+/**
+ * A period's scheduled first whistle and end as epoch ms, on the day `now` falls in (local
+ * time), or null without a start time and length. A start more than 12 hours ahead is taken as
+ * yesterday's, so a period that runs past midnight still ends on time.
+ */
+export function periodWindow(
+  period: { start?: string; minutes?: number } | null | undefined,
+  now: number,
+): { start: number; end: number } | null {
+  const m = period?.start ? TIME_RE.exec(period.start) : null;
+  if (!m || !period?.minutes) return null;
+  const d = new Date(now);
+  d.setHours(Number(m[1]), Number(m[2]), 0, 0);
+  let start = d.getTime();
+  if (start - now > 12 * 3_600_000) start -= 24 * 3_600_000;
+  return { start, end: start + period.minutes * 60_000 };
+}
+
 /** Adds minutes to a "HH:MM" time, wrapping past midnight. */
 export function addMinutes(time: string, minutes: number): string {
   const m = TIME_RE.exec(time);
