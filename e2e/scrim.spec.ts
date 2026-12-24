@@ -1,5 +1,5 @@
 import { test, expect, Page, Browser } from '@playwright/test';
-import { clearEmulators, signInAnonymously } from './helpers';
+import { clearEmulators, clockTime, signInAnonymously } from './helpers';
 
 test.beforeEach(async () => {
   await clearEmulators();
@@ -590,4 +590,97 @@ test.describe('Scrim', () => {
     await expect(host.getByRole('button', { name: 'More jams in a row' })).toBeDisabled();
     await hostCtx.close();
   });
+});
+
+test('three-team scrim with a jam timer: the pad moves jams and periods, the host only finishes', async ({
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  const hostCtx = await browser.newContext();
+  const host = await hostCtx.newPage();
+  await signInAnonymously(host, 'Coach');
+  await host.getByRole('button', { name: /Set up an Intrascrim/ }).click();
+  await host.waitForURL('**/lobby');
+  const roomCode = (await host.locator('.room-code').textContent())!.trim();
+
+  // Two periods, timed from now so the test doesn't depend on the time of day
+  await openSheet(host, 'Edit running order');
+  for (let i = 0; i < 4; i++) await host.getByRole('button', { name: 'Fewer periods' }).click();
+  await expect(host.getByTestId('period-count')).toHaveText('2');
+  await host.getByLabel('Period 1 first whistle').fill(clockTime(-5));
+  await host.getByLabel('Period 1 length in minutes').fill('120');
+  await host.getByLabel('Period 1 length in minutes').press('Tab');
+  await host.getByLabel('Period 2 first whistle').fill(clockTime(120));
+  await closeSheet(host);
+
+  // Cat scores for team C (off in period 1); Tina offers to be the jam timer
+  const cat = await joinAs(browser, 'Cat', roomCode);
+  await assignScorer(host, 'Cat', 'Team C');
+  const timer = await (await browser.newContext()).newPage();
+  await signInAnonymously(timer, 'Tina Timer');
+  await timer.getByLabel('Room Code').fill(roomCode);
+  await timer.getByRole('button', { name: 'Join' }).click();
+  await timer.waitForURL('**/teams');
+  await timer.getByRole('button', { name: 'Volunteer' }).click();
+  await timer.getByRole('dialog').getByRole('button', { name: 'Jam timer' }).click();
+  await expect(timer.getByTestId('my-request')).toContainText('Offered: Jam timer');
+
+  await host.getByRole('button', { name: 'Approve Tina Timer' }).click();
+  // From the rosters, the jam timer heads for their pad
+  await timer.getByRole('button', { name: 'Go to Jam timer' }).click();
+  await timer.waitForURL(/\/session\/[^/]+$/);
+  await expect(timer.getByTestId('jam-timer-pad')).toBeVisible();
+  await expect(timer.getByTestId('period-time')).toHaveText(/^1\d\d:\d\d left$/);
+
+  await host.getByRole('button', { name: /Start Intrascrim|Go to Scoreboard/ }).click();
+  await host.waitForURL(/\/session\/[^/]+$/);
+  await expectPeriod(host, 1);
+
+  // The host and the scorer see the clock, but nobody but the jam timer moves jams or periods
+  await expect(host.getByTestId('jam-clock')).toBeVisible();
+  for (const page of [host, cat]) {
+    for (const name of ['Next jam', 'Previous jam', 'Previous period', /Next: period/]) {
+      await expect(page.getByRole('button', { name })).toHaveCount(0);
+    }
+  }
+  await expect(host.getByRole('button', { name: /Start lineup/ })).toHaveCount(0);
+  // Finish only shows on the last period
+  await expect(host.getByRole('button', { name: /Finish Intrascrim/ })).toHaveCount(0);
+  // The scorer still scores
+  await expect(cat.locator('app-score-controls')).toHaveCount(2);
+  await score(cat, 0, 2);
+
+  // Jam 1, then jam 2, from the pad
+  await timer.getByRole('button', { name: 'Start lineup for jam 1' }).click();
+  await timer.getByRole('button', { name: 'Start jam 1 now' }).click();
+  await expect(cat.getByTestId('scrim-jam')).toHaveText('Jam 1');
+  await timer.getByRole('button', { name: 'End jam' }).click();
+  await timer.getByRole('button', { name: 'Start jam 2 now' }).click();
+  await expect(host.getByTestId('scrim-jam')).toHaveText('Jam 2');
+  await timer.getByRole('button', { name: 'End jam' }).click();
+
+  // On to period 2: B v C, so A scores now; the jam count starts again
+  await timer.getByRole('button', { name: 'Next period' }).click();
+  await timer.getByTestId('period-confirm').getByRole('button', { name: 'Go to P2' }).click();
+  await expectPeriod(host, 2);
+  await expect(host.getByTestId('scrim-jam')).toHaveText('Jam 1');
+  await expect(cat.locator('app-score-controls')).toHaveCount(0);
+
+  // Back to period 1 returns to jam 2, with its score kept
+  await timer.getByRole('button', { name: 'Previous period' }).click();
+  await timer.getByTestId('period-confirm').getByRole('button', { name: 'Go to P1' }).click();
+  await expectPeriod(cat, 1);
+  await expect(cat.getByTestId('scrim-jam')).toHaveText('Jam 2');
+  await expect(cat.locator('.team-panel').first().locator('.team-score')).toHaveText('2');
+  await expect(timer.getByTestId('clock-label')).toHaveText('Jam 2 over · jam 3 next');
+
+  // The last period: the host gets Finish (and still no period buttons)
+  await timer.getByRole('button', { name: 'Next period' }).click();
+  await timer.getByTestId('period-confirm').getByRole('button', { name: 'Go to P2' }).click();
+  await expectPeriod(host, 2);
+  await expect(host.getByRole('button', { name: 'Previous period' })).toHaveCount(0);
+  await host.getByRole('button', { name: /Finish Intrascrim/ }).click();
+  await expect(cat.getByRole('heading', { name: 'Intrascrim results' })).toBeVisible();
+
+  await hostCtx.close();
 });
