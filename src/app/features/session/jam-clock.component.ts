@@ -6,8 +6,8 @@ import { formatClock } from '../../core/scrim/jam-clock';
 import { ClockSettingsComponent } from './clock-settings.component';
 
 /**
- * The jam clock everyone sees once a jam timer is appointed, with the jam timer's (and the
- * host's) controls: start, end early, back into the jam, pause and restart the lineup.
+ * The jam clock everyone but the jam timer sees once a jam timer is appointed: a readout only,
+ * as the clock runs from the jam timer's pad.
  */
 @Component({
   selector: 'app-jam-clock',
@@ -27,75 +27,18 @@ import { ClockSettingsComponent } from './clock-settings.component';
             v.phase === 'idle' ? '–:––' : fmt(v.leftMs)
           }}</strong>
         </div>
-        @if (crew.canRunClock()) {
+        <!-- The clock runs from the jam timer's pad only. The host keeps the settings, for the
+             penalty length, before the first whistle. -->
+        @if (sessions.isHost() && v.phase === 'idle') {
           <div class="controls">
-            @switch (v.phase) {
-              @case ('idle') {
-                <button
-                  type="button"
-                  class="pill pill-accent big"
-                  (click)="act('lineup')"
-                  [attr.aria-label]="'Start lineup for jam ' + crew.nextJam()"
-                >
-                  <mat-icon>play_arrow</mat-icon> Start lineup
-                </button>
-                <button
-                  type="button"
-                  class="pill"
-                  (click)="settingsOpen.set(true)"
-                  aria-label="Clock settings"
-                >
-                  <mat-icon>tune</mat-icon>
-                </button>
-              }
-              @case ('jam') {
-                <button type="button" class="pill pill-warn big" (click)="act('end')">
-                  <mat-icon>stop</mat-icon> End jam
-                </button>
-              }
-              @default {
-                @if (v.canResume) {
-                  <button
-                    type="button"
-                    class="pill"
-                    (click)="act('resume')"
-                    [attr.aria-label]="'Back into jam ' + crew.jamNumber()"
-                  >
-                    <mat-icon>undo</mat-icon> Back to jam {{ crew.jamNumber() }}
-                  </button>
-                }
-                @if (v.phase === 'lineup') {
-                  <button type="button" class="pill" (click)="act('pause')">
-                    <mat-icon>pause</mat-icon> Pause lineup
-                  </button>
-                } @else {
-                  <button
-                    type="button"
-                    class="pill"
-                    (click)="restart(30)"
-                    aria-label="Restart lineup from 0:30"
-                  >
-                    <mat-icon>replay</mat-icon> 0:30
-                  </button>
-                  <button
-                    type="button"
-                    class="pill"
-                    (click)="restart(10)"
-                    aria-label="Restart lineup from 0:10"
-                  >
-                    <mat-icon>replay_10</mat-icon> 0:10
-                  </button>
-                }
-                <button
-                  type="button"
-                  class="pill pill-accent"
-                  (click)="act('start')"
-                  [attr.aria-label]="'Start jam ' + crew.nextJam() + ' now'"
-                >
-                  <mat-icon>play_arrow</mat-icon> Start now
-                </button>
-              }
-            }
+            <button
+              type="button"
+              class="pill"
+              (click)="settingsOpen.set(true)"
+              aria-label="Clock settings"
+            >
+              <mat-icon>tune</mat-icon>
+            </button>
           </div>
         }
       </section>
@@ -115,12 +58,4 @@ export class JamClockComponent {
   fmt = formatClock;
 
   label = this.crew.clockLabel;
-
-  act(type: 'start' | 'lineup' | 'end' | 'resume' | 'pause'): void {
-    void this.crew.clockAction({ type });
-  }
-
-  restart(seconds: number): void {
-    void this.crew.clockAction({ type: 'restart', fromMs: seconds * 1000 });
-  }
 }

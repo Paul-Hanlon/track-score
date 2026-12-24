@@ -58,6 +58,10 @@ test('crew: volunteers approved, jam timer runs the clock, penalties pause betwe
   await expect(timer.getByTestId('jam-clock')).toHaveCount(0);
 
   // Host approves both
+  // Before a jam timer is appointed the host moves jams and periods on
+  await expect(host.getByRole('button', { name: 'Next jam' })).toBeVisible();
+  await expect(host.getByRole('button', { name: /Next: period 2/ })).toBeVisible();
+
   await host.getByRole('button', { name: 'Volunteers (2)' }).click();
   await expect(host.getByTestId('role-request')).toHaveCount(2);
   await host.getByRole('button', { name: 'Approve Tina Timer' }).click();
@@ -66,6 +70,19 @@ test('crew: volunteers approved, jam timer runs the clock, penalties pause betwe
   await host.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
 
   await expect(timer.getByTestId('jam-timer-pad')).toBeVisible();
+  // ...after, only the jam timer does: the host sees the clock, without controls
+  await expect(host.getByTestId('jam-clock')).toBeVisible();
+  for (const name of [
+    /Start lineup/,
+    'Next jam',
+    'Previous jam',
+    'Previous period',
+    /Next: period/,
+  ]) {
+    await expect(host.getByRole('button', { name })).toHaveCount(0);
+  }
+  // ...except the clock settings, for the penalty length
+  await expect(host.getByRole('button', { name: 'Clock settings' })).toBeVisible();
   // From the rosters, the jam timer's way back is to their jam timer
   await timer.getByRole('button', { name: 'Team rosters' }).click();
   await timer.getByRole('button', { name: 'Go to Jam timer' }).click();
